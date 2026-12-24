@@ -5,3 +5,7 @@ backgroundColor = "#121820"
 secondaryBackgroundColor = "#1b2430"
 textColor = "#dbe2ea"
 baseRadius = "medium"
+
+[server]
+address = "localhost"
+maxUploadSize = 10

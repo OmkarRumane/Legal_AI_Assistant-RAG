@@ -55,7 +55,7 @@ class FakeClock:
 def clock(monkeypatch):
     fake = FakeClock()
     monkeypatch.setattr(llm, "time", fake)
-    monkeypatch.setattr(llm, "_resume_at", 0.0)
+    monkeypatch.setattr(llm, "_throttles", {})
     return fake
 
 
@@ -112,15 +112,11 @@ def test_retry_delay_is_short_for_a_non_transient_error():
     assert llm._retry_delay(ValueError("bad schema")) == llm.RETRY_DELAY_SECONDS
 
 
-def test_invoke_with_retry_bounds_concurrency():
-    sem = threading.Semaphore(llm.settings.llm_max_concurrent_requests)
-    with patch.object(llm, "_llm_semaphore", sem):
-        runnable = MagicMock()
-        runnable.invoke.side_effect = [rate_limit_error(), "ok"]
-        assert llm.invoke_with_retry(runnable, "prompt") == "ok"
-    assert (
-        sem._value == llm.settings.llm_max_concurrent_requests
-    )
+def test_invoke_with_retry_releases_its_slot():
+    runnable = MagicMock()
+    runnable.invoke.side_effect = [rate_limit_error(), "ok"]
+    assert llm.invoke_with_retry(runnable, "prompt") == "ok"
+    assert llm._throttle("").semaphore._value == llm.settings.llm_max_concurrent_requests
 
 
 def test_internal_server_error_is_treated_as_transient():
@@ -156,7 +152,7 @@ def test_retry_after_longer_than_the_budget_fails_without_pausing_others(clock):
     with pytest.raises(RateLimitError):
         llm.invoke_with_retry(runnable, "prompt")
     assert clock.sleeps == []
-    assert llm._resume_at == 0.0
+    assert llm._throttle("").resume_at == 0.0
 
 
 def test_a_rate_limit_pause_applies_to_other_calls(clock):
@@ -183,3 +179,19 @@ def test_cooldown_remaining_counts_down(clock):
     llm._start_cooldown(30)
     clock.now += 12
     assert llm.cooldown_remaining() == 18.0
+
+
+def test_one_keys_rate_limit_does_not_pause_another(clock):
+    llm._start_cooldown(600, "first")
+    runnable = MagicMock()
+    runnable.invoke.return_value = "ok"
+    assert llm.invoke_with_retry(llm.Throttled(runnable, "second"), "prompt") == "ok"
+    assert clock.sleeps == []
+
+
+def test_public_mode_never_uses_the_server_key(monkeypatch):
+    monkeypatch.setattr(llm, "settings", Settings(groq_api_key="server", public_mode=True))
+    llm.get_llm.cache_clear()
+    with pytest.raises(RuntimeError, match="Enter your Groq API key"):
+        llm.get_llm()
+    assert llm.resolve_key("mine") == "mine"

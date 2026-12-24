@@ -147,7 +147,7 @@ def no_polling_delay(monkeypatch):
 
 def run_page(page: str, api, *buttons: str) -> AppTest:
     with patch("requests.request", side_effect=api):
-        app = AppTest.from_file(str(UI_DIR / "pages" / page), default_timeout=30)
+        app = AppTest.from_file(str(UI_DIR / "views" / page), default_timeout=30)
         app.session_state["last_document_id"] = DOC_ID
         app.run()
         for label in buttons:
@@ -218,49 +218,56 @@ def test_analyze_page_shows_playbook_results():
     assert list(playbook_table["status"]) == ["❌ Deviates", "✅ Meets"]
 
 
-def test_playbook_page_loads_and_saves_rules():
-    loaded = MagicMock(status_code=200)
-    loaded.json.return_value = {
-        "is_custom": False,
-        "playbook": {
-            "name": "Default",
-            "rules": [
-                {
-                    "rule_id": "cap",
-                    "topic": "Cap",
-                    "standard_position": "1x fees",
-                    "fallback_position": None,
-                    "severity_if_violated": "High",
-                    "applies_to": ["services", "nda"],
-                }
-            ],
-        },
-    }
-    saved = MagicMock(status_code=200)
-    saved.json.return_value = {**loaded.json.return_value, "is_custom": True}
-
-    with patch("requests.request", side_effect=[loaded, saved]) as request:
-        app = AppTest.from_file(str(UI_DIR / "pages" / "playbook.py"), default_timeout=30)
-        app.run()
-        assert not app.exception
-        next(b for b in app.button if "Save playbook" in b.label).click().run()
-
-    method, url = request.call_args.args
-    sent = request.call_args.kwargs["json"]
-    assert (method, url.endswith("/playbook")) == ("PUT", True)
-    assert sent["name"] == "Default"
-    assert sent["rules"] == [
+def test_playbook_page_saves_rules_in_the_session_library():
+    rules = [
         {
             "rule_id": "cap",
             "topic": "Cap",
             "standard_position": "1x fees",
             "fallback_position": None,
             "severity_if_violated": "High",
-            "absence_meets": False,
             "applies_to": ["services", "nda"],
         }
     ]
+    default = {"name": "Default", "rules": rules}
+    calls = []
+
+    def api(method, url, **kwargs):
+        calls.append((method, url.split("/api/v1", 1)[1]))
+        return FakeAPI.response(200, kwargs.get("json") or default)
+
+    with patch("requests.request", side_effect=api):
+        app = AppTest.from_file(str(UI_DIR / "views" / "playbook.py"), default_timeout=30)
+        app.run()
+        next(b for b in app.button if "Save playbook" in b.label).click().run()
+
+    assert not app.exception
+    assert calls == [("GET", "/playbook"), ("POST", "/playbook/validate")]
+    saved = app.session_state["library"]["saved"]["Default"]["rules"]
+    assert saved == [{**rules[0], "absence_meets": False}]
     assert "Saved 1 rules" in app.success[0].value
+
+
+def test_review_sends_the_users_key_and_playbook():
+    mine = {"name": "Ours", "rules": [{"rule_id": "a", "topic": "A", "standard_position": "s"}]}
+    api = FakeAPI()
+    sent = []
+
+    def spy(method, url, **kwargs):
+        sent.append(kwargs)
+        return api(method, url, **kwargs)
+
+    with patch("requests.request", side_effect=spy):
+        app = AppTest.from_file(str(UI_DIR / "views" / "analyze.py"), default_timeout=30)
+        app.session_state["last_document_id"] = DOC_ID
+        app.session_state["groq_key"] = "gsk_mine"
+        app.session_state["library"] = {"active": "Ours", "saved": {"Ours": mine}}
+        app.run()
+        next(b for b in app.button if b.label == "Review whole contract").click().run()
+
+    post = next(k for k in sent if "json" in k)
+    assert post["json"] == {"playbook": mine}
+    assert post["headers"] == {"X-Groq-Api-Key": "gsk_mine"}
 
 
 def test_blank_cells_are_not_saved_as_nan():
@@ -345,7 +352,7 @@ def test_question_is_answered_with_citations_and_kept_in_history():
         return FakeAPI.response(200, answer)
 
     with patch("requests.request", side_effect=api):
-        app = AppTest.from_file(str(UI_DIR / "pages" / "analyze.py"), default_timeout=30)
+        app = AppTest.from_file(str(UI_DIR / "views" / "analyze.py"), default_timeout=30)
         app.session_state["last_document_id"] = DOC_ID
         app.run()
         app.text_input[1].input("Can we terminate early?")
@@ -394,7 +401,7 @@ def test_partial_failure_is_a_warning():
 
     assert not app.success
     assert "1 step(s) failed" in app.warning[0].value
-    assert "rate limit" in app.warning[0].value
+    assert "Groq's limit" in app.warning[0].value
 
 
 def test_reports_page_warns_when_a_step_failed():
@@ -468,7 +475,9 @@ def test_saved_review_is_shown_without_running_it_again(page):
 
 
 def test_home_page_loads():
-    app = AppTest.from_file(str(UI_DIR / "app.py"), default_timeout=30).run()
+    # AppTest has no browser, so the storage component is stubbed
+    with patch("streamlit.components.v2.component", return_value=lambda **kwargs: None):
+        app = AppTest.from_file(str(UI_DIR / "app.py"), default_timeout=30).run()
 
     assert not app.exception
     assert [s.value for s in app.subheader] == ["1. Upload", "2. Analyze", "3. Report"]
@@ -482,7 +491,7 @@ def test_saved_review_comes_back_after_switching_documents():
         return FakeAPI.response(200, {**ANALYSIS, "document_id": doc})
 
     with patch("requests.request", side_effect=api):
-        app = AppTest.from_file(str(UI_DIR / "pages" / "analyze.py"), default_timeout=30)
+        app = AppTest.from_file(str(UI_DIR / "views" / "analyze.py"), default_timeout=30)
         app.session_state["last_document_id"] = DOC_ID
         app.run()
         for doc in (other, DOC_ID):
@@ -501,7 +510,7 @@ def test_failed_upload_clears_the_previous_success():
         patch("streamlit.file_uploader", return_value=file),
         patch("requests.request", side_effect=[ok, bad]),
     ):
-        app = AppTest.from_file(str(UI_DIR / "pages" / "upload.py"), default_timeout=30)
+        app = AppTest.from_file(str(UI_DIR / "views" / "upload.py"), default_timeout=30)
         app.run()
         app.button[0].click().run()
         assert "Uploaded a" in app.success[0].value
@@ -523,3 +532,12 @@ def test_retry_button_reruns_only_failed_steps():
     run_page("analyze.py", spy, "Retry failed steps")
 
     assert ("POST", {"retry_failed": True}) in seen
+
+
+@pytest.mark.parametrize(
+    "stored", ["", "[]", '{"saved": 3}', '{"active": "x", "saved": {"x": {"rules": "no"}}}']
+)
+def test_broken_browser_storage_is_ignored(stored):
+    from components.browser_store import parse
+
+    assert parse(stored) == {"active": "", "saved": {}}

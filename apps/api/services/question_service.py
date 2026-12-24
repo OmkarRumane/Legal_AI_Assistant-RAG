@@ -34,6 +34,6 @@ class QuestionService:
         return self.answerer.answer(question, clauses, profile)
 
 
-@lru_cache(maxsize=1)
-def get_question_service() -> QuestionService:
-    return QuestionService(QuestionAnswerer(get_llm()))
+@lru_cache(maxsize=64)
+def get_question_service(api_key: str | None = None) -> QuestionService:
+    return QuestionService(QuestionAnswerer(get_llm(api_key)))

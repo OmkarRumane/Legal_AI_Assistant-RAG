@@ -28,7 +28,8 @@ from apps.api.db.metadata_store import (
     load_document,
     save_analysis,
 )
-from apps.api.db.playbook_store import load_playbook, playbook_key
+from apps.api.db.playbook_store import load_default_playbook, playbook_key
+from apps.api.models.playbook import Playbook
 from apps.api.models.analysis import (
     ComplianceFindings,
     ContractAnalysis,
@@ -63,13 +64,24 @@ def _load_previous(document_id: str) -> Optional[ContractAnalysis]:
         return None
 
 
+def _found(analysis: ContractAnalysis) -> bool:
+    return any(
+        (analysis.risks, analysis.obligations, analysis.compliance,
+         analysis.missing_clauses, analysis.playbook)
+    )
+
+
+class ReviewFailedError(Exception):
+    user_facing = True  # our message: safe to show on a failed job
+
+
 class ContractReviewService:
     def __init__(self, pipeline):
         self.pipeline = pipeline
 
     @classmethod
-    def default(cls) -> "ContractReviewService":
-        llm = get_llm()
+    def default(cls, api_key: Optional[str] = None) -> "ContractReviewService":
+        llm = get_llm(api_key)
         return cls(
             build_pipeline(
                 {
@@ -95,13 +107,16 @@ class ContractReviewService:
         document_id: str,
         progress: Optional[Callable[..., None]] = None,
         retry_failed: bool = False,
+        playbook: Optional[Playbook] = None,
     ) -> ContractAnalysis:
         """Raises DocumentNotFoundError.
 
         progress(step, fraction, failed): called per finished pipeline step."""
         document = load_document(document_id)
-        key = playbook_key(load_playbook()[0])
+        key = playbook_key(playbook or load_default_playbook())
         inputs: dict = {"text": document["text"], "errors": []}
+        if playbook:
+            inputs["custom_playbook"] = playbook
         if retry_failed and (previous := _load_previous(document_id)):
             inputs["previous"] = previous
             inputs["reuse_playbook"] = previous.playbook_key == key
@@ -134,15 +149,21 @@ class ContractReviewService:
             missing_clauses=state.get("missing_clauses") or [],
             checklist=state.get("checklist"),
             playbook_name=state.get("playbook_name"),
-            playbook_key=key,
+            playbook_key=state.get("playbook_key") or key,
             playbook=state.get("playbook") or [],
             rejected=state.get("rejected") or [],
             errors=state.get("errors") or [],
         )
+        saved = _load_previous(document_id)
+        if analysis.errors and saved and _found(saved) and not _found(analysis):
+            raise ReviewFailedError(
+                "The new review failed, so your earlier results were kept. "
+                "Check your Groq key and its limit, then try again."
+            )
         save_analysis(document_id, analysis.model_dump_json())
         return analysis
 
 
-@lru_cache(maxsize=1)
-def get_contract_review_service() -> ContractReviewService:
-    return ContractReviewService.default()
+@lru_cache(maxsize=64)
+def get_contract_review_service(api_key: Optional[str] = None) -> ContractReviewService:
+    return ContractReviewService.default(api_key)

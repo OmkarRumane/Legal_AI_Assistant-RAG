@@ -52,7 +52,7 @@ def test_unknown_document_returns_404():
 
 
 def test_missing_api_key_returns_503(monkeypatch):
-    def no_key():
+    def no_key(api_key=None):
         raise RuntimeError("GROQ_API_KEY is not set. Add it to .env (see .env.example).")
 
     monkeypatch.setattr(queries, "get_contract_review_service", no_key)

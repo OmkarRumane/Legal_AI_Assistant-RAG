@@ -82,3 +82,9 @@ def test_md_escape_neutralises_markdown_html_and_latex():
     assert md_escape("<img src=x>") == "\\<img src=x\\>"
     assert md_escape("a\\|b") == "a\\\\\\|b"
     assert md_escape(None) == ""
+
+
+def test_report_says_when_the_review_is_incomplete():
+    report = build_markdown_report({"errors": ["risk: step failed (RateLimitError)"]})
+    assert "Incomplete review" in report
+    assert "Incomplete review" not in build_markdown_report({"errors": []})

@@ -87,7 +87,6 @@ def test_pdf_upload_is_rebuilt_and_redlined(stored):
         ("Drafted changes for 1. Liability", 0.5),
         ("Wrote the redlined Word file", 0.99),
     ]
-    # saved for later download
     latest_content, info = RedlineService.latest(doc_id)
     assert (latest_content, info.filename, info.stats) == (content, filename, stats)
     assert drafter.seen == (["C1", "C2"], "Unknown")
@@ -127,7 +126,7 @@ def test_not_reviewed_yet(stored, tmp_path):
 
 def test_review_saved_by_an_older_version_asks_for_a_new_review(stored):
     doc_id, _ = stored
-    save_analysis(doc_id, '{"document_id": "x"}')  # missing required fields
+    save_analysis(doc_id, '{"document_id": "x"}')
     with pytest.raises(AnalysisNotFoundError, match="older version"):
         RedlineService(FakeDrafter()).build(doc_id)
 

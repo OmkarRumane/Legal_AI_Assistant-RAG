@@ -1,9 +1,6 @@
-"""Draft redlines from a finished review.
+"""Draft redlines from a finished review: 1 LLM call per clause + 1 for missing clauses.
 
-Issues come from the verified review (playbook gaps, High/Medium risks and compliance issues,
-missing clauses). They are grouped by clause, and one LLM call per clause drafts exact edits;
-one more call drafts any missing clauses. Every edit's "original" text must be found in the
-clause, otherwise it is skipped, so the Word file never gets a change it can't anchor.
+Edit skipped unless its "original" is found in the clause: no unanchored change in the Word file.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -38,7 +35,6 @@ _RANK = {"High": 0, "Medium": 1, "Low": 2}
 def collect_issues(
     analysis: ContractAnalysis,
 ) -> tuple[dict[str, list[RedlineIssue]], list[RedlineIssue]]:
-    """Return (issues by clause_id, topics missing from the contract)."""
     by_clause: dict[str, list[RedlineIssue]] = {}
     missing: list[RedlineIssue] = []
 
@@ -69,7 +65,7 @@ def collect_issues(
                     target=f.standard_position,
                 )
             )
-        # needs_review results are unverified, so they are left for a human
+        # needs_review = unverified -> left for a human
 
     for r in analysis.risks:
         if r.risk_level in REDLINE_SEVERITIES:
@@ -107,7 +103,6 @@ def collect_issues(
 
 
 def render_issues(issues: list[RedlineIssue]) -> str:
-    """One line per issue (internal newlines collapsed), with prompt fence tags removed."""
     lines = [
         " ".join(f"- [{i.source}] Problem: {i.problem} | Wanted: {i.target}".split())
         for i in issues
@@ -147,7 +142,7 @@ class RedlineDrafter:
             if " ".join(edit.replacement.split()) == " ".join(
                 clause.text[span[0] : span[1]].split()
             ):
-                continue  # no-op edit
+                continue
             if any(span[0] < end and start < span[1] for start, end in taken):
                 skipped.append(f"{clause.clause_id}: overlapping edit dropped")
                 continue
@@ -178,7 +173,6 @@ class RedlineDrafter:
             return result.clauses[:MAX_NEW_CLAUSES], []
         except Exception as exc:
             logger.warning(f"new clause drafting failed: {exc}")
-            # fall back to the wording the missing-clause detector already suggested
             fallback = [
                 NewClause(
                     heading=i.source.split(": ", 1)[-1].rsplit(" (", 1)[0],
@@ -199,7 +193,7 @@ class RedlineDrafter:
         profile: str,
         progress: Optional[Callable[..., None]] = None,
     ) -> RedlinePlan:
-        """progress(message, failed) is called as each clause (and the new-clause step) is drafted."""
+        """progress(message, failed): called per drafted clause + once for new clauses."""
         by_clause, missing = collect_issues(analysis)
         clause_by_id = {c.clause_id: c for c in clauses}
         order = {c.clause_id: i for i, c in enumerate(clauses)}
@@ -264,7 +258,6 @@ class RedlineDrafter:
 
     @staticmethod
     def count_steps(analysis: ContractAnalysis, clauses: list[Clause]) -> int:
-        """How many progress messages plan() will send (for a progress bar)."""
         by_clause, missing = collect_issues(analysis)
         ids = {c.clause_id for c in clauses}
         known = sum(1 for cid in by_clause if cid in ids)

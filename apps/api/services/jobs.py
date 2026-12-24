@@ -1,14 +1,9 @@
-"""Background jobs for slow work (contract review, redline drafting).
+"""Background jobs (contract review, redline drafting) in an in-process thread pool.
 
-Jobs run in a small thread pool inside the API process and report progress, so the UI can
-show each step as it finishes instead of waiting minutes on one request.
-
-Jobs live in memory: if the API restarts, running jobs are lost (results that finished are
-already saved to disk by the services). Fine for a single local process; a multi-worker
-deployment would need a shared queue (e.g. Redis/RQ) instead.
-
-On shutdown, queued jobs are cancelled and running jobs stop at their next progress update
-(an LLM call already in flight still has to return first). Both are marked failed.
+In memory: API restart loses running jobs; finished results are already on disk.
+Multi-worker deployment needs a shared queue (e.g. Redis/RQ).
+Shutdown: queued jobs cancelled, running jobs stop at next progress update; both marked failed.
+An LLM call already in flight has to return first.
 """
 
 import threading
@@ -24,13 +19,12 @@ from pydantic import BaseModel, Field
 
 JobKind = Literal["review", "redline"]
 JobStatus = Literal["queued", "running", "done", "failed"]
-ProgressFn = Callable[..., None]  # (step just finished, fraction done 0..1, failed=False)
+ProgressFn = Callable[..., None]  # (step just finished, fraction 0..1, failed=False)
 
 MAX_JOBS_KEPT = 200
 MAX_WORKERS = 2
 
-# Error messages that are ours and safe to show; anything else is reported by type only,
-# with details in the API log (it may contain file paths or model output).
+# Other errors are reported by type only: messages may contain file paths or model output.
 SAFE_ERROR_TYPES: tuple[type[Exception], ...] = (LookupError,)
 
 
@@ -56,7 +50,7 @@ class Job(BaseModel):
     progress: float = Field(0.0, ge=0.0, le=1.0)
     step: str = "Waiting to start"
     steps_done: list[str] = Field(default_factory=list)
-    steps_failed: list[str] = Field(default_factory=list)
+    steps_failed: list[int] = Field(default_factory=list, description="Indexes into steps_done")
     error: Optional[str] = None
     created_at: datetime
     updated_at: datetime
@@ -85,13 +79,12 @@ class JobManager:
                 self._jobs[job_id] = job.model_copy(update={**changes, "updated_at": _now()})
 
     def _prune(self) -> None:
-        """Drop the oldest finished jobs beyond the limit (caller holds the lock)."""
+        """Caller holds the lock."""
         finished = [jid for jid, j in self._jobs.items() if j.status in ("done", "failed")]
         while len(self._jobs) > self._max_jobs and finished:
             self._jobs.pop(finished.pop(0), None)
 
     def active(self, kind: JobKind, document_id: str) -> Optional[Job]:
-        """The queued or running job of this kind for this document, if any."""
         with self._lock:
             return next(
                 (
@@ -111,8 +104,7 @@ class JobManager:
         work: Callable[[ProgressFn], None],
         key: str = "",
     ) -> Job:
-        """Start work(progress) in the background. If the same kind of job with the same key is
-        already queued or running for this document, return it instead of starting another."""
+        """Same kind + document + key already queued/running -> returns that job, starts nothing."""
         with self._lock:
             for job in self._jobs.values():
                 if (
@@ -160,14 +152,17 @@ class JobManager:
                         "step": step,
                         "progress": max(job.progress, min(max(fraction, 0.0), 1.0)),
                         "steps_done": [*job.steps_done, step],
-                        "steps_failed": [*job.steps_failed, *([step] if failed else [])],
+                        "steps_failed": [
+                            *job.steps_failed,
+                            *([len(job.steps_done)] if failed else []),
+                        ],
                         "updated_at": _now(),
                     }
                 )
 
         try:
             work(progress)
-        except Exception as exc:  # report any failure on the job instead of losing it
+        except Exception as exc:
             logger.exception(f"job {job_id} failed")
             self._update(job_id, status="failed", error=public_error(exc), step="Failed")
             return
@@ -176,7 +171,7 @@ class JobManager:
     def shutdown(self) -> None:
         self._cancelled.set()
         self._pool.shutdown(wait=False, cancel_futures=True)
-        with self._lock:  # jobs that will now never run
+        with self._lock:  # cancelled futures never run
             for job_id, job in list(self._jobs.items()):
                 if job.status == "queued":
                     self._jobs[job_id] = job.model_copy(

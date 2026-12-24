@@ -27,7 +27,7 @@ def test_job_reports_progress_and_finishes(manager):
     def work(progress):
         progress("Split the contract into clauses", 0.2)
         progress("Risk review", 0.6)
-        progress("Late step reported lower", 0.1)  # progress never goes backwards
+        progress("Late step reported lower", 0.1)
 
     job = manager.submit("review", "doc-1", work)
     assert job.status == "queued"
@@ -48,7 +48,7 @@ def test_failure_is_recorded_on_the_job(manager):
         raise RuntimeError("Groq rate limit")
 
     failed = wait_until_finished(manager, manager.submit("review", "doc-1", work).job_id)
-    # unknown errors may carry paths or model output: only the type is shown
+    # unknown errors may carry paths or model output: type only
     assert (failed.status, failed.step) == ("failed", "Failed")
     assert failed.error == "RuntimeError: the step failed. Details are in the API log."
     assert failed.progress == 0.2
@@ -88,7 +88,7 @@ def test_shutdown_cancels_queued_and_stops_running_jobs():
     def running(progress):
         started.set()
         release.wait(5)
-        progress("next step", 0.5)  # raises: the API is shutting down
+        progress("next step", 0.5)  # raises: shutdown
 
     first = jm.submit("review", "a", running)
     queued = jm.submit("review", "b", lambda p: None)
@@ -118,7 +118,7 @@ def test_same_document_and_kind_reuses_the_running_job(manager):
     release.set()
     wait_until_finished(manager, first.job_id)
     after = manager.submit("review", "doc-1", lambda p: None)
-    assert after.job_id != first.job_id  # finished jobs are not reused
+    assert after.job_id != first.job_id
 
 
 def test_old_finished_jobs_are_pruned():
@@ -149,4 +149,4 @@ def test_failed_steps_are_recorded_separately():
 
     done = manager.get(job.job_id)
     assert done.steps_done == ["Risk review", "Compliance review"]
-    assert done.steps_failed == ["Risk review"]
+    assert done.steps_failed == [0]

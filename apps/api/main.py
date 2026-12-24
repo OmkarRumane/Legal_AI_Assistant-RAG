@@ -2,6 +2,7 @@ from fastapi import FastAPI
 
 from apps.api.api.v1.router import api_router
 from apps.api.core.config import settings
+from apps.api.core.llm import resume_waiting, stop_waiting
 from apps.api.core.logging import setup_logging
 from apps.api.services.jobs import get_job_manager
 
@@ -21,10 +22,12 @@ def create_app() -> FastAPI:
     @app.on_event("startup")
     async def startup_event():
         logger.info("Starting AI Legal Assistant API")
+        resume_waiting()
 
     @app.on_event("shutdown")
     async def shutdown_event():
         logger.info("Shutting down API")
+        stop_waiting()
         get_job_manager().shutdown()
 
     return app

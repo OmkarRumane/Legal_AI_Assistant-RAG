@@ -1,5 +1,3 @@
-"""Streamlit rendering for a ContractAnalysis API response, shared by the Analyze and Reports pages."""
-
 import json
 import os
 import time
@@ -35,7 +33,7 @@ def _detail(response) -> str:
 
 
 def _call(method: str, path: str, **kwargs):
-    """requests call that shows a clear error (and returns None) if the API is down."""
+    """API down -> shows an error, returns None."""
     try:
         return requests.request(
             method, f"{API_URL}{path}", timeout=kwargs.pop("timeout", 60), **kwargs
@@ -46,7 +44,6 @@ def _call(method: str, path: str, **kwargs):
 
 
 def _wait_for_job(job: dict, title: str) -> bool:
-    """Poll a background job, showing a progress bar and the steps finished so far."""
     bar = st.progress(0.0, text=title)
     checklist = st.empty()
     waited = 0.0
@@ -68,8 +65,8 @@ def _wait_for_job(job: dict, title: str) -> bool:
             failed = job.get("steps_failed") or []
             checklist.markdown(
                 "\n".join(
-                    f"- ⚠️ {md_escape(s)} (had errors)" if s in failed else f"- ✓ {md_escape(s)}"
-                    for s in job["steps_done"]
+                    f"- ⚠️ {md_escape(s)} (had errors)" if i in failed else f"- ✓ {md_escape(s)}"
+                    for i, s in enumerate(job["steps_done"])
                 )
             )
     if job["status"] == "failed":
@@ -93,8 +90,7 @@ def _start_job(path: str, params: dict | None = None) -> dict | None:
 
 
 def run_review(document_id: str) -> dict | None:
-    """Run the review as a background job with live progress; store the result in session
-    state so other pages can reuse it."""
+    """Stores the result in session state for other pages."""
     job = _start_job(f"/analysis/documents/{document_id}/jobs")
     if job is None or not _wait_for_job(job, "Reviewing the contract"):
         return None
@@ -106,13 +102,11 @@ def run_review(document_id: str) -> dict | None:
         return None
     data = response.json()
     st.session_state["last_analysis"] = data
-    st.session_state.pop("redline", None)  # any earlier redline belongs to the old review
+    st.session_state.pop("redline", None)  # earlier redline belongs to the old review
     return data
 
 
 def create_redline(document_id: str, review_generated_at: str) -> tuple[bytes, dict] | None:
-    """Draft the redlined Word file for the review on screen, as a background job.
-    Returns (docx bytes, stats) or None."""
     job = _start_job(
         f"/redlines/documents/{document_id}/jobs",
         params={"review_generated_at": review_generated_at},
@@ -161,7 +155,7 @@ def ask_question(document_id: str, question: str) -> dict | None:
             "POST",
             f"/analysis/documents/{document_id}/questions",
             json={"question": question},
-            timeout=900,
+            timeout=1500,
         )
     if response is None:
         return None
@@ -275,7 +269,7 @@ def _nothing_analysed(data: dict) -> bool:
 
 
 def show_review_status(data: dict) -> bool:
-    """Say whether the review succeeded. False if there are no results to show."""
+    """False = no results to show."""
     name = md_escape(data.get("filename") or "the document")
     errors = data.get("errors") or []
     if _nothing_analysed(data):

@@ -1,5 +1,3 @@
-"""Headless Streamlit tests for the Analyze and Reports pages (API calls mocked)."""
-
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -82,8 +80,6 @@ ANALYSIS = {
 
 
 class FakeAPI:
-    """Answers the UI's HTTP calls: start job -> job running -> job done -> fetch result."""
-
     def __init__(
         self, analysis=None, redline=None, fail_job=None, start_status=202, start_body=None
     ):
@@ -158,7 +154,7 @@ def run_page(page: str, api, *buttons: str) -> AppTest:
 
 @pytest.fixture(autouse=True)
 def ui_on_path(monkeypatch):
-    # `streamlit run apps/ui/app.py` puts apps/ui on sys.path; mirror that for page imports
+    # mirrors `streamlit run apps/ui/app.py`: apps/ui on sys.path
     monkeypatch.syspath_prepend(str(UI_DIR))
     yield
     for name in [m for m in sys.modules if m.startswith("components")]:
@@ -181,14 +177,14 @@ def test_page_runs_review_job_with_progress_and_shows_summary(page, button):
     ]
     text = " ".join(m.value for m in app.markdown)
     assert "Overall risk: High" in text
-    assert "✓ Risk review" in text  # finished steps are listed
+    assert "✓ Risk review" in text
     assert len(app.dataframe) >= 2
 
 
 def test_missing_api_key_shows_clear_error():
     api = FakeAPI(start_status=503, start_body={"detail": "GROQ_API_KEY is not set."})
     app = run_page("analyze.py", api, "Review whole contract")
-    assert [e.value for e in app.error] == ["GROQ\\_API\\_KEY is not set."]  # escaped Markdown
+    assert [e.value for e in app.error] == ["GROQ\\_API\\_KEY is not set."]
 
 
 def test_failed_job_shows_its_error():
@@ -346,7 +342,7 @@ def test_question_is_answered_with_citations_and_kept_in_history():
         app.session_state["last_document_id"] = DOC_ID
         app.run()
         app.text_input[1].input("Can we terminate early?")
-        app.button[1].click().run()  # the form's Ask button
+        app.button[1].click().run()  # form's Ask button
 
     assert not app.exception
     assert calls == [
@@ -354,7 +350,7 @@ def test_question_is_answered_with_citations_and_kept_in_history():
     ]
     text = " ".join(m.value for m in app.markdown)
     assert "**Q: Can we terminate early?**" in text
-    assert "\\$5,000" in text  # escaped so it isn't rendered as LaTeX
+    assert "\\$5,000" in text  # else rendered as LaTeX
     assert "**C2**" in text
     assert app.session_state["qa"][DOC_ID][0]["status"] == "answered"
 
@@ -379,7 +375,7 @@ def test_review_where_every_ai_step_failed_shows_an_error_not_success():
     assert not app.exception
     assert not app.success
     assert "was not analysed" in app.error[0].value
-    assert "`LLM_MODEL`" in app.error[0].value  # tells the user what to fix
+    assert "`LLM_MODEL`" in app.error[0].value
 
 
 def test_partial_failure_is_a_warning():
@@ -430,7 +426,7 @@ def test_reports_page_shows_no_report_when_every_step_failed():
 def test_progress_list_marks_failed_steps():
     class FailedStepAPI(FakeAPI):
         def job(self, *args, **kwargs):
-            return {**super().job(*args, **kwargs), "steps_failed": ["Risk review"]}
+            return {**super().job(*args, **kwargs), "steps_failed": [1]}
 
     app = run_page("analyze.py", FailedStepAPI(), "Review whole contract")
 

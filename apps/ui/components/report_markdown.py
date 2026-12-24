@@ -1,5 +1,4 @@
-"""Turn a ContractAnalysis API response (dict) into a Markdown report. No Streamlit imports,
-so it can be unit-tested and reused."""
+"""No Streamlit imports: stays unit-testable and reusable."""
 
 import re
 from typing import Any
@@ -60,6 +59,12 @@ def build_markdown_report(data: dict) -> str:
             f"- **Governing law:** {md_escape(profile.get('governing_law') or 'not stated')}",
             f"- **Jurisdiction / seat:** {md_escape(profile.get('jurisdiction') or 'not stated')}",
             f"- **Term:** {md_escape(profile.get('term') or 'not stated')}",
+            "",
+        ]
+
+    if data.get("errors"):
+        lines += [
+            "**Incomplete review:** some steps failed (see Notes), so empty sections may not be clean.",
             "",
         ]
 

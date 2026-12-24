@@ -29,9 +29,9 @@ def offline_clause_index(tmp_path, monkeypatch):
     monkeypatch.setattr(clause_index, "VECTOR_DIR", str(tmp_path / "vector_db"))
     monkeypatch.setattr(embeddings, "embed_passages", fake_embeddings.embed_passages)
     monkeypatch.setattr(embeddings, "embed_query", fake_embeddings.embed_query)
-    clause_index.get_clause_index.cache_clear()
+    clause_index._shared_index.cache_clear()
     yield
-    clause_index.get_clause_index.cache_clear()
+    clause_index._shared_index.cache_clear()
 
 
 @pytest.fixture

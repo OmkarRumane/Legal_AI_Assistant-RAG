@@ -16,7 +16,6 @@ class Settings(BaseSettings):
     # low/medium/high (reasoning models e.g. GPT-OSS); empty = unset
     llm_reasoning_effort: str = "medium"
 
-    # local FastEmbed model for clause retrieval, downloaded on first use
     embedding_model: str = "BAAI/bge-small-en-v1.5"
 
     # in-flight cap: parallel review calls burst past Groq's per-minute rate limit

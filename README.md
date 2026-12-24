@@ -64,7 +64,7 @@ At upload, every clause is embedded on your machine (FastEmbed, `BAAI/bge-small-
 stored in a Chroma index under `data/vector_db/`. A question about a long contract retrieves the
 closest clauses of that contract and answers from them; short contracts are sent in full. The
 full review does not use retrieval: it reads every clause. The first upload downloads the
-embedding model, so it needs internet access and takes longer. Set `EMBEDDING_MODEL` in `.env`
+embedding model into `data/models/`, so it needs internet access and takes longer. Set `EMBEDDING_MODEL` in `.env`
 to use another FastEmbed model.
 
 - **LangGraph** orchestrates the agents. **Groq** (`openai/gpt-oss-120b` by default, set `LLM_MODEL` in `.env` to change) does the

@@ -54,7 +54,7 @@ class DocumentService:
 
         try:
             get_clause_index().index(document_id, extract_clauses(text))
-        except Exception as exc:  # questions index on demand, so the upload still succeeds
+        except Exception as exc:
             logger.warning(f"could not index document {document_id}: {type(exc).__name__}: {exc}")
 
         return {"metadata": metadata, "text": text}

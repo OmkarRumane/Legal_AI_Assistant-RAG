@@ -5,6 +5,7 @@ Long clauses are embedded as overlapping chunks because the embedding model read
 """
 
 import hashlib
+import threading
 from functools import lru_cache
 from typing import Callable
 
@@ -45,9 +46,13 @@ class ClauseIndex:
         client = chromadb.PersistentClient(
             path=path, settings=ChromaSettings(anonymized_telemetry=False)
         )
+        model = hashlib.sha256(embeddings.settings.embedding_model.encode()).hexdigest()[:8]
         self.collection = client.get_or_create_collection(
-            COLLECTION, configuration={"hnsw": {"space": "cosine"}}, embedding_function=None
+            f"{COLLECTION}-{model}",
+            configuration={"hnsw": {"space": "cosine"}},
+            embedding_function=None,
         )
+        self.batch_size = client.get_max_batch_size()
         self.embed_passages = embed_passages
         self.embed_query = embed_query
 
@@ -72,12 +77,15 @@ class ClauseIndex:
                         "fingerprint": fingerprint,
                     }
                 )
-        self.collection.upsert(
-            ids=ids,
-            embeddings=self.embed_passages(texts),
-            documents=texts,
-            metadatas=metadatas,
-        )
+        vectors = self.embed_passages(texts)
+        for start in range(0, len(ids), self.batch_size):
+            batch = slice(start, start + self.batch_size)
+            self.collection.upsert(
+                ids=ids[batch],
+                embeddings=vectors[batch],
+                documents=texts[batch],
+                metadatas=metadatas[batch],
+            )
         stale = sorted(set(stored["ids"]) - set(ids))
         if stale:
             self.collection.delete(ids=stale)
@@ -102,6 +110,14 @@ class ClauseIndex:
         return [by_id[cid] for cid in ranked if cid in by_id][:limit]
 
 
+_create_lock = threading.Lock()
+
+
 @lru_cache(maxsize=1)
-def get_clause_index() -> ClauseIndex:
+def _shared_index() -> ClauseIndex:
     return ClauseIndex(VECTOR_DIR, embeddings.embed_passages, embeddings.embed_query)
+
+
+def get_clause_index() -> ClauseIndex:
+    with _create_lock:
+        return _shared_index()

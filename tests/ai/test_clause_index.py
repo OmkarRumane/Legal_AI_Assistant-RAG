@@ -55,3 +55,22 @@ def test_long_clause_is_chunked_and_returned_once(index):
 
 def test_empty_document(index):
     assert index.search("doc", "anything", [], limit=6) == []
+
+
+def test_switching_to_a_model_with_another_vector_size(tmp_path, monkeypatch):
+    ClauseIndex(str(tmp_path), embed_passages, embed_query).index("doc", CLAUSES)
+    monkeypatch.setattr(ci.embeddings.settings, "embedding_model", "other-model")
+
+    bigger = ClauseIndex(
+        str(tmp_path),
+        lambda texts: [v + [0.0] for v in embed_passages(texts)],
+        lambda text: embed_query(text) + [0.0],
+    )
+
+    assert len(bigger.search("doc", "fees payable", CLAUSES, limit=2)) == 2
+
+
+def test_large_documents_are_upserted_in_batches(index):
+    index.batch_size = 2
+    index.index("doc", CLAUSES)
+    assert len(index.collection.get(where={"document_id": "doc"})["ids"]) == 3

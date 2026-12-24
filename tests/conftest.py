@@ -1,6 +1,8 @@
 import pytest
 
+from apps.api.ai.rag import clause_index, embeddings
 from apps.api.models.analysis import Clause
+from tests import fake_embeddings
 
 SAMPLE_CONTRACT = """SERVICES AGREEMENT
 This Agreement is made between Acme Pvt Ltd ("Client") and Beta Solutions LLP ("Vendor").
@@ -20,6 +22,16 @@ Either party may terminate this Agreement at any time without notice.
 5. Governing Law
 This Agreement is governed by the laws of India and courts at Mumbai have exclusive jurisdiction.
 """
+
+
+@pytest.fixture(autouse=True)
+def offline_clause_index(tmp_path, monkeypatch):
+    monkeypatch.setattr(clause_index, "VECTOR_DIR", str(tmp_path / "vector_db"))
+    monkeypatch.setattr(embeddings, "embed_passages", fake_embeddings.embed_passages)
+    monkeypatch.setattr(embeddings, "embed_query", fake_embeddings.embed_query)
+    clause_index.get_clause_index.cache_clear()
+    yield
+    clause_index.get_clause_index.cache_clear()
 
 
 @pytest.fixture

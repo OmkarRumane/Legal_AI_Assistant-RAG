@@ -11,13 +11,6 @@ class QuestionRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
 
 
-class RelevantClauses(LLMOutput):
-    clause_ids: list[str] = Field(
-        default_factory=list,
-        description="Up to 6 clause ids most relevant to the question",
-    )
-
-
 class Citation(LLMOutput):
     clause_id: str
     excerpt: str = Field(

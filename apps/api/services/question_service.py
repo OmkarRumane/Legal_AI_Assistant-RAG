@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from apps.api.ai.chunking.clause_extractor import extract_clauses
 from apps.api.ai.pipeline.contract_steps import profile_to_text
 from apps.api.ai.pipeline.question_answerer import QuestionAnswerer
+from apps.api.ai.rag.clause_index import get_clause_index
 from apps.api.core.llm import get_llm
 from apps.api.db.metadata_store import (
     AnalysisNotFoundError,
@@ -31,9 +32,9 @@ class QuestionService:
             profile = profile_to_text(analysis.profile)
         except (AnalysisNotFoundError, ValidationError):
             pass
-        return self.answerer.answer(question, clauses, profile)
+        return self.answerer.answer(document_id, question, clauses, profile)
 
 
 @lru_cache(maxsize=1)
 def get_question_service() -> QuestionService:
-    return QuestionService(QuestionAnswerer(get_llm()))
+    return QuestionService(QuestionAnswerer(get_llm(), get_clause_index()))

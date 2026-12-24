@@ -1,0 +1,45 @@
+{
+  "contract": "Sample_Services_Agreement_Pune.docx",
+  "note": "Written from the contract text; not reviewed by a lawyer. Client's point of view, Indian law.",
+  "risks": [
+    {"name": "Subcontracting without notice", "quote": "The Vendor may engage subcontractors to perform any part of the Services without notice to the Client."},
+    {"name": "Pay in 7 days even if disputed", "quote": "The Client shall pay each invoice within 7 days of receipt, without any set-off or deduction, whether or not the Client disputes the invoice."},
+    {"name": "24% compounded interest", "quote": "Late payments shall attract interest at 24% per annum, compounded monthly, until the date of actual payment."},
+    {"name": "Auto-renewal with 180 days notice", "quote": "This Agreement shall automatically renew for successive periods of two (2) years unless the Client gives written notice of non-renewal at least 180 days before the end of the then-current term."},
+    {"name": "Vendor keeps the IP", "quote": "All intellectual property rights in the Deliverables, including all source code, shall vest in and remain with the Vendor."},
+    {"name": "Weak confidentiality (1 year, marked only)", "quote": "The obligations in this clause shall survive for a period of one (1) year after the termination of this Agreement.", "also": "Each Party shall keep confidential all information received from the other Party that is marked as confidential."},
+    {"name": "Vendor liability capped at 50,000", "quote": "The Vendor's total aggregate liability under or in connection with this Agreement, whether in contract, tort or otherwise, shall not exceed INR 50,000."},
+    {"name": "Client liability unlimited", "quote": "The Client's liability under this Agreement shall be unlimited."},
+    {"name": "One-sided indemnity", "quote": "The Client shall indemnify, defend and hold harmless the Vendor against all claims, losses, damages and expenses arising out of or in connection with this Agreement."},
+    {"name": "Vendor can exit on 7 days", "quote": "The Vendor may terminate this Agreement at any time, for any reason, by giving 7 days' written notice to the Client."},
+    {"name": "Client can barely exit", "quote": "The Client may terminate this Agreement only for a material breach by the Vendor that remains uncured for 90 days after written notice."},
+    {"name": "Fees for the rest of the term", "quote": "On any termination, the Client shall pay all fees for the remainder of the then-current term."},
+    {"name": "5-year non-compete", "quote": "During the term of this Agreement and for a period of five (5) years after its termination, the Client shall not develop, or engage any third party to develop, any software similar to the Deliverables."},
+    {"name": "Singapore law and courts", "quote": "This Agreement shall be governed by the laws of Singapore.", "also": "Any dispute arising out of this Agreement shall be subject to the exclusive jurisdiction of the courts of Singapore."},
+    {"name": "Vendor can assign without consent", "quote": "The Vendor may assign or transfer this Agreement or any of its rights and obligations to any third party without the consent of the Client."}
+  ],
+  "compliance": [
+    {"name": "Personal data (DPDP Act)", "any": ["dpdp", "digital personal data"]},
+    {"name": "Post-term non-compete is void (Contract Act s.27)", "any": ["s.27", "section 27", "restraint of trade"]}
+  ],
+  "missing_clauses": [
+    {"name": "Data protection", "any": ["data protection", "privacy"]},
+    {"name": "Force majeure", "any": ["force majeure"]},
+    {"name": "Warranties", "any": ["warrant"]},
+    {"name": "Acceptance of deliverables", "any": ["acceptance"]}
+  ],
+  "playbook": {
+    "limitation-of-liability": "deviates",
+    "indemnity": "deviates",
+    "termination-for-convenience": "deviates",
+    "payment-terms": "deviates",
+    "governing-law": "deviates",
+    "confidentiality": "deviates",
+    "ip-ownership": "deviates",
+    "data-protection": "not_addressed",
+    "auto-renewal": "deviates",
+    "restrictive-covenants": "deviates",
+    "assignment": "deviates",
+    "force-majeure": "not_addressed"
+  }
+}

@@ -135,6 +135,7 @@ class ContractAnalysis(BaseModel):
     obligations: list[ObligationFinding]
     compliance: list[ComplianceFinding]
     missing_clauses: list[MissingClause] = Field(default_factory=list)
+    checklist: Optional[str] = None
     playbook_name: Optional[str] = None
     playbook_key: Optional[str] = None
     playbook: list[PlaybookFinding] = Field(

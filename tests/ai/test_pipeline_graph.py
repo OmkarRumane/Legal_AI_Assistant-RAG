@@ -108,7 +108,7 @@ class FakeMissingDetector:
     def __init__(self):
         self.seen_profile = None
 
-    def detect(self, clauses, profile):
+    def detect(self, clauses, profile, checklist=None):
         from apps.api.models.analysis import MissingClause, RejectedFinding
 
         self.seen_profile = profile

@@ -132,6 +132,7 @@ class ContractReviewService:
             obligations=state.get("obligations") or [],
             compliance=state.get("compliance") or [],
             missing_clauses=state.get("missing_clauses") or [],
+            checklist=state.get("checklist"),
             playbook_name=state.get("playbook_name"),
             playbook_key=key,
             playbook=state.get("playbook") or [],

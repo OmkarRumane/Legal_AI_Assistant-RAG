@@ -3,7 +3,7 @@ from components.analysis_view import call_api, error_detail
 from components.report_markdown import md_escape
 
 st.header("📄 Upload a contract")
-st.caption("PDF, DOCX or XLSX. Scanned PDFs without selectable text can't be read.")
+st.caption("PDF, DOCX or XLSX. Scanned PDFs are read with OCR when Tesseract is installed, which takes longer.")
 
 uploaded_file = st.file_uploader("Contract or compliance document", type=["pdf", "docx", "xlsx"])
 
@@ -13,6 +13,7 @@ if uploaded_file and st.button("Upload document", type="primary"):
         response = call_api(
             "POST",
             "/documents/upload",
+            timeout=900,
             files={"file": (uploaded_file.name, uploaded_file.getvalue(), uploaded_file.type)},
         )
     if response is not None:

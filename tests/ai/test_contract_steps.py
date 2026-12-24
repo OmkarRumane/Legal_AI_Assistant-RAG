@@ -1,6 +1,9 @@
+import pytest
+
 import json
 from unittest.mock import MagicMock
 
+from apps.api.ai.checklists import pick_checklist
 from apps.api.ai.pipeline import contract_steps
 from apps.api.ai.pipeline.contract_steps import (
     ContractClassifier,
@@ -228,3 +231,27 @@ def test_summarizer_prompt_contains_findings_and_profile():
     prompt = llm.with_structured_output.return_value.invoke.call_args.args[0]
     assert "Type: NDA" in prompt and '"risks": []' in prompt
     assert summary.overall_risk == "High" and errors == []
+
+
+@pytest.mark.parametrize(
+    "contract_type, expected",
+    [
+        ("Software Development and Services Agreement", "Services"),
+        ("Mutual Non-Disclosure Agreement", "Non-disclosure agreement"),
+        ("Leave and Licence Agreement", "Lease or leave and licence"),
+        ("Employment Agreement", "Employment"),
+        ("Software Licence Agreement", None),
+        ("Current Account Agreement", None),
+        (None, None),
+    ],
+)
+def test_checklist_follows_the_contract_type(contract_type, expected):
+    checklist = pick_checklist(contract_type)
+    assert (checklist.name if checklist else None) == expected
+
+
+def test_missing_clause_prompt_includes_the_checklist():
+    from apps.api.ai.prompts.contract_profile_prompts import MISSING_CLAUSES_PROMPT
+
+    prompt = MISSING_CLAUSES_PROMPT.format(profile="p", clauses="c", checklist="- Warranties")
+    assert "<checklist>\n- Warranties\n</checklist>" in prompt

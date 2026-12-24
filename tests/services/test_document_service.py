@@ -46,3 +46,21 @@ def test_empty_document_is_rejected_and_not_stored():
         with pytest.raises(ValueError, match="No text"):
             ds.DocumentService.process_document(make_upload("scan.pdf"))
     save_document.assert_not_called()
+
+
+@pytest.mark.parametrize("index_fails", [False, True])
+def test_upload_indexes_clauses_and_survives_an_index_failure(index_fails):
+    index = MagicMock()
+    if index_fails:
+        index.index.side_effect = RuntimeError("model download failed")
+    with (
+        patch.object(ds, "save_uploaded_file", return_value=("x.docx", "doc-9")),
+        patch.object(ds, "load_docx_text", return_value="1. Term\nTwo years.\n2. Fees\nMonthly."),
+        patch.object(ds, "save_document"),
+        patch.object(ds, "get_clause_index", return_value=index),
+    ):
+        result = ds.DocumentService.process_document(make_upload("contract.docx"))
+
+    assert result["metadata"].document_id == "doc-9"
+    document_id, clauses = index.index.call_args.args
+    assert document_id == "doc-9" and [c.clause_id for c in clauses] == ["C1", "C2"]

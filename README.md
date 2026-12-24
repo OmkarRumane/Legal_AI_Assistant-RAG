@@ -34,6 +34,7 @@ uv run uvicorn apps.api.main:app --reload
 
 # terminal 2: UI (http://localhost:8501)
 uv run streamlit run apps/ui/app.py
+# other ports: add --port 8002 to uvicorn and set API_URL=http://localhost:8002/api/v1 for the UI
 ```
 
 Run both commands from the repo root.

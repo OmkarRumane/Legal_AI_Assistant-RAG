@@ -24,7 +24,7 @@ def test_pipeline_reviews_every_clause_and_verifies(sample_contract):
     risk = FakeReviewer(
         lambda cs: [
             RiskFinding(
-                clause_id="C4",
+                clause_id="C3",
                 excerpt="liability is unlimited for any loss",
                 risk_type="Liability",
                 risk_level="High",
@@ -32,7 +32,7 @@ def test_pipeline_reviews_every_clause_and_verifies(sample_contract):
                 recommendation="Cap at fees paid",
             ),
             RiskFinding(  # hallucinated: not in the contract
-                clause_id="C5",
+                clause_id="C4",
                 excerpt="terminate with 90 days notice",
                 risk_type="Termination",
                 risk_level="Low",
@@ -44,7 +44,7 @@ def test_pipeline_reviews_every_clause_and_verifies(sample_contract):
     obligation = FakeReviewer(
         lambda cs: [
             ObligationFinding(
-                clause_id="C3",
+                clause_id="C2",
                 excerpt="The Client shall pay all invoices within 15 days",
                 obligated_party="Client",
                 obligation="Pay invoices",
@@ -56,7 +56,7 @@ def test_pipeline_reviews_every_clause_and_verifies(sample_contract):
     compliance = FakeReviewer(
         lambda cs: [
             ComplianceFinding(
-                clause_id="C1",  # wrong id, quote is really in C6
+                clause_id="C0",  # wrong id, quote is really in C6
                 excerpt="governed by the laws of India",
                 regulation="Indian Contract Act 1872",
                 issue="Check stamp duty for Maharashtra",
@@ -77,7 +77,7 @@ def test_pipeline_reviews_every_clause_and_verifies(sample_contract):
 
     assert [r.excerpt for r in state["risks"]] == ["liability is unlimited for any loss"]
     assert state["obligations"][0].obligated_party == "Client"
-    assert state["compliance"][0].clause_id == "C6"
+    assert state["compliance"][0].clause_id == "C5"
     assert [r.excerpt for r in state["rejected"]] == ["terminate with 90 days notice"]
     assert state["errors"] == ["compliance: clauses C2-C2 could not be analysed (TimeoutError)"]
 
@@ -148,7 +148,7 @@ def test_full_pipeline_with_classifier_missing_clauses_and_summary(sample_contra
     from apps.api.models.analysis import ContractProfile
 
     hallucinated = RiskFinding(
-        clause_id="C5",
+        clause_id="C4",
         excerpt="terminate with ninety days written notice",
         risk_type="Termination",
         risk_level="Low",
@@ -156,7 +156,7 @@ def test_full_pipeline_with_classifier_missing_clauses_and_summary(sample_contra
         recommendation="y",
     )
     real = RiskFinding(
-        clause_id="C4",
+        clause_id="C3",
         excerpt="liability is unlimited for any loss",
         risk_type="Liability",
         risk_level="High",

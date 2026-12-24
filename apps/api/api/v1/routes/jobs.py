@@ -1,5 +1,8 @@
+import math
+
 from fastapi import APIRouter, Depends, HTTPException
 
+from apps.api.core.llm import cooldown_remaining
 from apps.api.services.jobs import Job, JobManager, get_job_manager
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
@@ -13,4 +16,6 @@ def get_job(job_id: str, jobs: JobManager = Depends(get_job_manager)):
         raise HTTPException(
             status_code=404, detail="Job not found (it may have finished before an API restart)"
         )
+    if job.status == "running":
+        return job.model_copy(update={"rate_limit_wait": math.ceil(cooldown_remaining())})
     return job

@@ -1,4 +1,5 @@
 import io
+import json
 from datetime import datetime
 from functools import lru_cache
 from typing import Callable, Optional
@@ -64,6 +65,11 @@ class RedlineService:
             raise ReviewChangedError(
                 "The contract was reviewed again since this page loaded. "
                 "Reload the review, then create the redline."
+            )
+        if "clause_numbering" not in json.loads(load_analysis(document_id)):
+            raise ReviewChangedError(
+                "This review uses the old clause numbers. Run the review again, "
+                "then create the redline."
             )
         document = load_document(document_id)
         clauses = extract_clauses(document["text"])

@@ -88,6 +88,11 @@ def resume_waiting() -> None:
     _stopping.clear()
 
 
+def cooldown_remaining() -> float:
+    """Seconds left in the shared rate-limit pause, 0 when not paused."""
+    return max(_resume_at - time.monotonic(), 0.0)
+
+
 def _wait_for_cooldown() -> None:
     while (remaining := _resume_at - time.monotonic()) > 0:
         if _stopping.is_set():

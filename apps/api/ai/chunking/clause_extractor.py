@@ -9,6 +9,9 @@ number continues the clause numbering so far:
 ("1. Return ... 2. Destroy ...") and wrapped PDF lines ("3.5 Lakhs shall be paid") from
 being mistaken for headings. Text with no usable numbering falls back to paragraph groups.
 Very long clauses are split into parts so each fits in a prompt.
+
+Ids follow the contract's own numbers ("9. Termination" is C9, its second part C9-p2); the
+preamble is C0. Unnumbered text is counted from C1.
 """
 
 import re
@@ -128,7 +131,7 @@ def _paragraph_groups(text: str) -> list[tuple[str, str]]:
 
 def extract_clauses(text: str) -> list[Clause]:
     lines = text.splitlines()
-    sections: list[list] = []  # [heading, body_lines, needs_title]
+    sections: list[list] = []  # [heading, body_lines, needs_title, number]
     preamble: list[str] = []
     prev_number: tuple[int, ...] | None = None
 
@@ -136,7 +139,8 @@ def extract_clauses(text: str) -> list[Clause]:
         found = _candidate(line)
         if found and _continues(prev_number, found[0]):
             prev_number = found[0]
-            sections.append([line.strip(), [line.strip()], not found[1]])
+            number = ".".join(str(n) for n in found[0])
+            sections.append([line.strip(), [line.strip()], not found[1], number])
             continue
         target = sections[-1][1] if sections else preamble
         target.append(line)
@@ -146,20 +150,19 @@ def extract_clauses(text: str) -> list[Clause]:
             sections[-1][2] = False
 
     if len(sections) < MIN_HEADINGS:
-        raw = _paragraph_groups(text)
+        raw = [(str(i), h, body) for i, (h, body) in enumerate(_paragraph_groups(text), 1)]
     else:
         raw = []
         preamble_text = "\n".join(preamble).strip()
         if preamble_text:
-            raw.append(("Preamble", preamble_text))
-        for heading, body, _ in sections:
-            raw.append((heading, "\n".join(body).strip()))
+            raw.append(("0", "Preamble", preamble_text))
+        for heading, body, _, number in sections:
+            raw.append((number, heading, "\n".join(body).strip()))
 
     clauses: list[Clause] = []
-    for heading, body in raw:
-        for part_heading, part_text in _split_long(heading, body):
+    for number, heading, body in raw:
+        for part, (part_heading, part_text) in enumerate(_split_long(heading, body), 1):
             if part_text.strip():
-                clauses.append(
-                    Clause(clause_id=f"C{len(clauses) + 1}", heading=part_heading, text=part_text)
-                )
+                clause_id = f"C{number}" if part == 1 else f"C{number}-p{part}"
+                clauses.append(Clause(clause_id=clause_id, heading=part_heading, text=part_text))
     return clauses

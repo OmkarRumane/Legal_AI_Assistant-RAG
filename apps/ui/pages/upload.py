@@ -1,30 +1,33 @@
-import os
 import streamlit as st
-import requests
+from components.analysis_view import call_api, error_detail
+from components.report_markdown import md_escape
 
-API_URL = os.getenv("API_URL", "http://localhost:8000/api/v1")
+st.header("📄 Upload a contract")
+st.caption("PDF, DOCX or XLSX. Scanned PDFs without selectable text can't be read.")
 
+uploaded_file = st.file_uploader("Contract or compliance document", type=["pdf", "docx", "xlsx"])
 
-st.header("📄 Upload Legal Document")
-
-uploaded_file = st.file_uploader(
-    "Upload contract or compliance document",
-    type=["pdf", "docx", "xlsx"]
-)
-
-if uploaded_file:
-    if st.button("Upload Document"):
-        with st.spinner("Uploading document..."):
-            response = requests.post(
-                f"{API_URL}/documents/upload",
-                files={"file": uploaded_file}
-            )
-
+if uploaded_file and st.button("Upload document", type="primary"):
+    st.session_state.pop("just_uploaded", None)
+    with st.spinner("Uploading document..."):
+        response = call_api(
+            "POST",
+            "/documents/upload",
+            files={"file": (uploaded_file.name, uploaded_file.getvalue(), uploaded_file.type)},
+        )
+    if response is not None:
         if response.status_code == 200:
             metadata = response.json()["metadata"]
             st.session_state["last_document_id"] = metadata["document_id"]
             st.session_state["last_document_name"] = metadata["filename"]
-            st.success("Document uploaded. Open the Analyze page to run a full contract review.")
-            st.json(metadata)
+            st.session_state["just_uploaded"] = metadata
         else:
-            st.error(response.text)
+            st.error(md_escape(error_detail(response)))
+
+metadata = st.session_state.get("just_uploaded")
+if metadata:
+    with st.container(border=True):
+        st.success(f"Uploaded {md_escape(metadata['filename'])}")
+        st.caption(f"Document ID: {md_escape(metadata['document_id'])}")
+        if st.button("Continue to review →"):
+            st.switch_page("pages/analyze.py")

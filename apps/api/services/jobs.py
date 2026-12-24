@@ -52,6 +52,7 @@ class Job(BaseModel):
     steps_done: list[str] = Field(default_factory=list)
     steps_failed: list[int] = Field(default_factory=list, description="Indexes into steps_done")
     error: Optional[str] = None
+    rate_limit_wait: int = Field(0, description="Seconds left in a rate-limit pause")
     created_at: datetime
     updated_at: datetime
 

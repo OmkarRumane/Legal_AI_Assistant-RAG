@@ -149,3 +149,18 @@ def test_redline_refused_if_the_review_changed(stored):
         RedlineService(FakeDrafter()).build(
             doc_id, expected_review_at=datetime(2020, 1, 1, tzinfo=timezone.utc)
         )
+
+
+def test_review_with_old_clause_numbers_is_refused(stored):
+    import json
+    from unittest.mock import MagicMock
+
+    from apps.api.services.redline_service import ReviewChangedError
+
+    doc_id, _ = stored
+    old = json.loads(metadata_store.load_analysis(doc_id))
+    del old["clause_numbering"]
+    save_analysis(doc_id, ContractAnalysis(**old).model_dump_json(exclude={"clause_numbering"}))
+
+    with pytest.raises(ReviewChangedError, match="old clause numbers"):
+        RedlineService(MagicMock()).build(doc_id)

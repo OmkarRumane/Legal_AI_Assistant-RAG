@@ -1,6 +1,7 @@
 import streamlit as st
 from components.analysis_view import (
     ask_question,
+    load_saved_review,
     run_review,
     show_analysis,
     show_answer,
@@ -21,8 +22,6 @@ document_id = st.text_input(
     value=st.session_state.get("last_document_id", ""),
     help="Filled in automatically after you upload a document on the Upload page.",
 )
-if st.session_state.get("last_document_name"):
-    st.caption(f"Last uploaded: {st.session_state['last_document_name']}")
 
 
 if st.button("Review whole contract", type="primary"):
@@ -32,9 +31,9 @@ if st.button("Review whole contract", type="primary"):
         data = run_review(document_id.strip())
         if data:
             show_analysis(data)
-elif st.session_state.get("last_analysis", {}).get("document_id") == document_id.strip():
-    st.caption("Showing the last review. Click the button to run it again.")
-    show_analysis(st.session_state["last_analysis"])
+elif saved := load_saved_review(document_id.strip()):
+    st.caption("Showing the saved review. Click the button to run it again.")
+    show_analysis(saved)
 
 st.divider()
 

@@ -24,6 +24,13 @@ MISSING_CLAUSES_PROMPT = """You are a senior contracts lawyer checking a contrac
 {profile}
 </profile>
 
+<checklist>
+{checklist}
+</checklist>
+
+If the checklist is not "none", check the contract against every item in it too, and report
+an item as absent when no clause covers it.
+
 Below is the list of every clause in the contract, with its first words. Identify standard
 clauses that a contract of this type would normally contain but that are ABSENT from this one
 (for example: limitation of liability, indemnity, termination, confidentiality, data protection,

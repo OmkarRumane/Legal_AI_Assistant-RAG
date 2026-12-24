@@ -207,10 +207,12 @@ def render_clause_outline(clauses: list[Clause], preview_chars: int = 160) -> st
 
 class MissingClauseDetector(_StructuredStep):
     def detect(
-        self, clauses: list[Clause], profile: str
+        self, clauses: list[Clause], profile: str, checklist: list[str] | None = None
     ) -> tuple[list[MissingClause], list[RejectedFinding], list[str]]:
         result, errors = self._call(
-            clauses=render_clause_outline(clauses), profile=profile
+            clauses=render_clause_outline(clauses),
+            profile=profile,
+            checklist="\n".join(f"- {item}" for item in checklist or []) or "none",
         )
         if result is None:
             return [], [], errors

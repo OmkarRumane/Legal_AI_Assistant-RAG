@@ -415,6 +415,8 @@ def show_results(data: dict, report: bool = False) -> None:
     with risk_tab:
         show_risks(risks, incomplete)
     with missing_tab:
+        if data.get("checklist"):
+            st.caption(f"Checked against the {md_escape(data['checklist'])} checklist.")
         show_missing(missing, incomplete)
     with compliance:
         show_table(

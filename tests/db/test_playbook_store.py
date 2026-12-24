@@ -37,3 +37,25 @@ def test_corrupt_custom_file_falls_back_to_default(tmp_custom):
     tmp_custom.write_text("{not json", encoding="utf-8")
     playbook, is_custom = load_playbook()
     assert not is_custom and len(playbook.rules) >= 10
+
+
+def test_several_playbooks_can_be_saved_and_switched():
+    ours, theirs = custom(), custom().model_copy(update={"name": "Vendor side"})
+    save_playbook(ours)
+    save_playbook(theirs)
+    assert playbook_store.list_playbooks() == {"ours": "Ours", "vendor-side": "Vendor side"}
+    assert load_playbook()[0].name == "Vendor side"
+
+    playbook_store.set_active("ours")
+    assert load_playbook()[0].name == "Ours"
+    reset_playbook()
+    assert playbook_store.list_playbooks() == {"vendor-side": "Vendor side"}
+    with pytest.raises(KeyError):
+        playbook_store.set_active("../secret")
+
+
+def test_playbook_saved_by_an_earlier_version_is_still_used(tmp_custom):
+    tmp_custom.parent.mkdir(parents=True)
+    tmp_custom.write_text(custom().model_dump_json(), encoding="utf-8")
+    assert load_playbook() == (custom(), True)
+    assert playbook_store.list_playbooks() == {"saved": "Ours"}

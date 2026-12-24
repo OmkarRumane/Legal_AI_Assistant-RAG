@@ -19,6 +19,7 @@ data/uploads/
 data/vector_db/
 data/processed/
 data/playbook.json
+data/playbooks/
 
 # Claude Code personal overrides
 CLAUDE.local.md

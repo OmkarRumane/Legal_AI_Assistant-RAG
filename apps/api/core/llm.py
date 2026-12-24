@@ -10,9 +10,9 @@ Two things keep that in check:
 - get_llm() asks the Groq client itself to retry a rate-limited or transient (5xx/timeout)
   request several times (llm_max_retries); the client already backs off between attempts
   and honors the API's Retry-After header, so that work isn't reimplemented here.
-- invoke_with_retry() puts every call through a shared semaphore (llm_max_concurrent_requests)
-  so the pipeline's several parallel branches don't together exceed the rate limit in the
-  first place, and asks the model once more if a call still fails after that.
+- invoke_with_retry() puts every call through a shared semaphore (llm_max_concurrent_requests).
+  A rate-limited call is retried until llm_rate_limit_wait_seconds is used up, and the wait
+  pauses every other call too. Any other failure is retried once.
 """
 
 import threading
@@ -36,6 +36,9 @@ RETRY_DELAY_SECONDS = 2.0
 _RATE_LIMITED_ERRORS = (RateLimitError, APIConnectionError, InternalServerError)
 
 _llm_semaphore = threading.Semaphore(settings.llm_max_concurrent_requests)
+
+_cooldown_lock = threading.Lock()
+_resume_at = 0.0
 
 
 @lru_cache(maxsize=1)
@@ -86,22 +89,46 @@ def _retry_delay(exc: Exception) -> float:
     return RETRY_DELAY_SECONDS
 
 
+def _start_cooldown(delay: float) -> None:
+    global _resume_at
+    with _cooldown_lock:
+        _resume_at = max(_resume_at, time.monotonic() + delay)
+
+
+def _wait_for_cooldown() -> None:
+    while (remaining := _resume_at - time.monotonic()) > 0:
+        time.sleep(remaining)
+
+
 def invoke_with_retry(runnable: Any, prompt: str) -> Any:
-    """Call `runnable.invoke(prompt)` through the shared concurrency limit, retrying once.
+    """Call `runnable.invoke(prompt)` through the shared concurrency limit, with retries.
 
     Every LLM call in the pipeline should go through this (not `.invoke()` directly) so the
-    semaphore actually bounds how many requests are in flight. The one retry covers both a
-    rate limit/transient error that outlasted the Groq client's own retries, and the model
-    simply returning something that didn't validate against its schema.
+    semaphore and the rate-limit pause apply to it. A rate-limited call raises once the next
+    wait would pass llm_rate_limit_wait_seconds; other failures are retried once.
     """
-    with _llm_semaphore:
-        try:
-            return runnable.invoke(prompt)
-        except Exception as exc:
-            delay = _retry_delay(exc)
-            logger.warning(
-                f"LLM call failed ({type(exc).__name__}); retrying in {delay:.1f}s"
-            )
-    time.sleep(delay)
-    with _llm_semaphore:
-        return runnable.invoke(prompt)
+    deadline = None
+    retried = False
+    while True:
+        _wait_for_cooldown()
+        with _llm_semaphore:
+            try:
+                return runnable.invoke(prompt)
+            except RateLimitError as exc:
+                delay = max(_retry_delay(exc), RETRY_DELAY_SECONDS)
+                now = time.monotonic()
+                deadline = deadline or now + settings.llm_rate_limit_wait_seconds
+                if now + delay > deadline:
+                    raise
+                _start_cooldown(delay)
+                logger.warning(f"Rate limited; retrying in {delay:.1f}s")
+                continue
+            except Exception as exc:
+                if retried:
+                    raise
+                retried = True
+                delay = _retry_delay(exc)
+                logger.warning(
+                    f"LLM call failed ({type(exc).__name__}); retrying in {delay:.1f}s"
+                )
+        time.sleep(delay)

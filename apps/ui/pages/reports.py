@@ -6,6 +6,7 @@ from components.analysis_view import (
     run_review,
     show_playbook,
     show_profile_and_summary,
+    show_review_status,
     show_table,
 )
 from components.report_markdown import build_markdown_report
@@ -28,18 +29,21 @@ if st.button("Generate report", type="primary", disabled=not document_id.strip()
 elif data:
     st.caption("Using the review you already ran. Click the button to run it again.")
 
-if data:
+if data and show_review_status(data):
+    incomplete = bool(data.get("errors"))
     show_profile_and_summary(data)
     show_playbook(data, only_gaps=True)
     show_table(
         "⚠️ Top risks",
         [r for r in data["risks"] if r["risk_level"] in ("High", "Medium")],
         ["clause_id", "risk_level", "risk_type", "excerpt", "recommendation"],
+        incomplete,
     )
     show_table(
         "🧩 Missing clauses",
         data.get("missing_clauses", []),
         ["clause_name", "importance", "why_it_matters"],
+        incomplete,
     )
 
     name = (data.get("filename") or "contract").rsplit(".", 1)[0]

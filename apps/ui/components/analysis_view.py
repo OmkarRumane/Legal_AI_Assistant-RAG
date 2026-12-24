@@ -155,7 +155,7 @@ def ask_question(document_id: str, question: str) -> dict | None:
             "POST",
             f"/analysis/documents/{document_id}/questions",
             json={"question": question},
-            timeout=300,
+            timeout=900,
         )
     if response is None:
         return None
@@ -180,11 +180,13 @@ def show_answer(answer: dict) -> None:
             )
 
 
-def show_table(title: str, rows: list[dict], columns: list[str]) -> None:
+def show_table(title: str, rows: list[dict], columns: list[str], incomplete: bool = False) -> None:
     st.markdown(f"#### {title} ({len(rows)})")
     if rows:
         frame = pd.DataFrame(rows)
         st.dataframe(frame[[c for c in columns if c in frame]], width="stretch", hide_index=True)
+    elif incomplete:
+        st.write("None found, but some steps failed, so this may be incomplete.")
     else:
         st.write("None found.")
 
@@ -266,7 +268,8 @@ def _nothing_analysed(data: dict) -> bool:
     )
 
 
-def show_analysis(data: dict) -> None:
+def show_review_status(data: dict) -> bool:
+    """Say whether the review succeeded. False if there are no results to show."""
     name = md_escape(data.get("filename") or "the document")
     errors = data.get("errors") or []
     if _nothing_analysed(data):
@@ -277,38 +280,49 @@ def show_analysis(data: dict) -> None:
         with st.expander("Error details"):
             for error in errors:
                 st.write(f"- {md_escape(error)}")
-        return
+        return False
     if errors:
         st.warning(
             f"Reviewed {data['clause_count']} clauses of {name}, but {len(errors)} step(s) "
             f"failed, so results may be incomplete. {_diagnose(errors)}"
         )
+        for error in errors:
+            st.warning(md_escape(error))
     else:
         st.success(f"Reviewed {data['clause_count']} clauses of {name}.")
+    return True
+
+
+def show_analysis(data: dict) -> None:
+    if not show_review_status(data):
+        return
+    incomplete = bool(data.get("errors"))
     show_profile_and_summary(data)
     show_playbook(data)
     show_table(
         "⚠️ Risks",
         data["risks"],
         ["clause_id", "risk_level", "risk_type", "excerpt", "explanation", "recommendation"],
+        incomplete,
     )
     show_table(
         "🧩 Missing clauses",
         data.get("missing_clauses", []),
         ["clause_name", "importance", "why_it_matters", "suggested_wording"],
+        incomplete,
     )
     show_table(
         "📜 Compliance",
         data["compliance"],
         ["clause_id", "severity", "regulation", "issue", "recommendation", "excerpt"],
+        incomplete,
     )
     show_table(
         "📅 Obligations",
         data["obligations"],
         ["clause_id", "obligated_party", "obligation", "deadline", "penalty", "excerpt"],
+        incomplete,
     )
     if data.get("rejected"):
         with st.expander(f"🚫 {len(data['rejected'])} findings removed by the verifier"):
             st.dataframe(pd.DataFrame(data["rejected"]), width="stretch", hide_index=True)
-    for error in data.get("errors", []):
-        st.warning(md_escape(error))

@@ -38,6 +38,27 @@ def test_max_retries_defaults_to_settings_and_is_overridable():
     assert build(llm_max_retries=10)["max_retries"] == 10
 
 
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+        self.sleeps: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    fake = FakeClock()
+    monkeypatch.setattr(llm, "time", fake)
+    monkeypatch.setattr(llm, "_resume_at", 0.0)
+    return fake
+
+
 def rate_limit_error(retry_after: str | None = None) -> RateLimitError:
     headers = {"retry-after": retry_after} if retry_after else {}
     request = httpx.Request("POST", "https://api.groq.com/x")
@@ -114,3 +135,36 @@ def test_internal_server_error_is_treated_as_transient():
     )
     runnable.invoke.side_effect = [err, "ok"]
     assert llm.invoke_with_retry(runnable, "prompt") == "ok"
+
+
+def test_rate_limited_call_keeps_waiting_until_it_succeeds(clock):
+    runnable = MagicMock()
+    runnable.invoke.side_effect = [rate_limit_error("20")] * 5 + ["ok"]
+    assert llm.invoke_with_retry(runnable, "prompt") == "ok"
+    assert clock.sleeps == [20.0] * 5
+
+
+def test_rate_limited_call_gives_up_after_the_wait_budget(clock, monkeypatch):
+    monkeypatch.setattr(llm.settings, "llm_rate_limit_wait_seconds", 50)
+    runnable = MagicMock()
+    runnable.invoke.side_effect = rate_limit_error("20")
+    with pytest.raises(RateLimitError):
+        llm.invoke_with_retry(runnable, "prompt")
+    assert clock.sleeps == [20.0, 20.0]
+
+
+def test_retry_after_longer_than_the_budget_fails_without_pausing_others(clock):
+    runnable = MagicMock()
+    runnable.invoke.side_effect = rate_limit_error("3600")
+    with pytest.raises(RateLimitError):
+        llm.invoke_with_retry(runnable, "prompt")
+    assert clock.sleeps == []
+    assert llm._resume_at == 0.0
+
+
+def test_a_rate_limit_pause_applies_to_other_calls(clock):
+    llm._start_cooldown(12)
+    runnable = MagicMock()
+    runnable.invoke.return_value = "ok"
+    assert llm.invoke_with_retry(runnable, "prompt") == "ok"
+    assert clock.sleeps == [12]

@@ -392,3 +392,36 @@ def test_partial_failure_is_a_warning():
     assert not app.success
     assert "1 step(s) failed" in app.warning[0].value
     assert "rate limit" in app.warning[0].value
+
+
+def test_reports_page_warns_when_a_step_failed():
+    partial = {
+        **ANALYSIS,
+        "risks": [],
+        "errors": ["risk: clauses C1-C13 could not be analysed (RateLimitError)"],
+    }
+    app = run_page("reports.py", FakeAPI(analysis=partial), "Generate report")
+
+    assert not app.exception
+    assert "1 step(s) failed" in app.warning[0].value
+    assert "risk: clauses C1-C13" in app.warning[1].value
+    assert any("may be incomplete" in m.value for m in app.markdown)
+
+
+def test_reports_page_shows_no_report_when_every_step_failed():
+    failed = {
+        **ANALYSIS,
+        "profile": None,
+        "executive_summary": None,
+        "risks": [],
+        "obligations": [],
+        "compliance": [],
+        "missing_clauses": [],
+        "playbook": [],
+        "errors": ["classifier: step failed (RateLimitError)"],
+    }
+    app = run_page("reports.py", FakeAPI(analysis=failed), "Generate report")
+
+    assert not app.exception
+    assert "was not analysed" in app.error[0].value
+    assert "Create redlined Word file" not in [b.label for b in app.button]

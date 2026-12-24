@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     # retries a rate-limited/transient request (it already backs off and honors Retry-After).
     llm_max_concurrent_requests: int = Field(default=4, gt=0)
     llm_max_retries: int = Field(default=4, ge=0)
+    # How long one call keeps waiting out rate limits before its step is reported as failed
+    llm_rate_limit_wait_seconds: float = Field(default=600, ge=0)
 
     # Modern Pydantic V2 configuration
     model_config = SettingsConfigDict(

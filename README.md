@@ -108,6 +108,15 @@ termination, payment, governing law, confidentiality, IP, data protection, renew
 non-compete, assignment and force majeure. Edit it on the **Playbook** page. Your playbooks are saved in your own browser and sent with each
 review; the server keeps none. Download a copy to move them to another browser.
 
+## Checking accuracy
+
+`evals/services_agreement.json` lists what a good review of the sample services agreement should
+find. Score a saved review against it:
+
+```bash
+uv run python -m evals.score data/processed/<document_id>.analysis.json
+```
+
 ## Project layout
 
 ```

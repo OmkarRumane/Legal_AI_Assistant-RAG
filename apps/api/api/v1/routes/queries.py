@@ -1,5 +1,3 @@
-import hashlib
-
 from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
 
@@ -9,7 +7,7 @@ from apps.api.db.metadata_store import (
     load_analysis,
     load_document,
 )
-from apps.api.db.playbook_store import load_playbook
+from apps.api.db.playbook_store import load_playbook, playbook_key
 from apps.api.models.analysis import ContractAnalysis
 from apps.api.models.question import ContractAnswer, QuestionRequest
 from apps.api.services.contract_review_service import (
@@ -44,23 +42,27 @@ def review_document(
 @router.post("/documents/{document_id}/jobs", response_model=Job, status_code=202)
 def start_review_job(
     document_id: str,
+    retry_failed: bool = False,
     service: ContractReviewService = Depends(contract_review_service),
     jobs: JobManager = Depends(get_job_manager),
 ):
     """Start the review in the background. Poll GET /jobs/{job_id} for progress, then fetch
     the result from GET /analysis/documents/{document_id}. If a review of this document is
-    already running, that job is returned instead of starting another."""
+    already running, that job is returned instead of starting another. retry_failed reruns only
+    the steps the saved review reports errors for."""
     try:
         load_document(document_id)  # fail fast with 404 instead of inside the job
     except DocumentNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     # a running review is reused only if the playbook hasn't changed since it started
     playbook, _ = load_playbook()
-    key = hashlib.sha256(playbook.model_dump_json().encode()).hexdigest()[:16]
+    key = f"{playbook_key(playbook)}:{retry_failed}"
     return jobs.submit(
         "review",
         document_id,
-        lambda progress: service.review_document(document_id, progress),
+        lambda progress: service.review_document(
+            document_id, progress, **({"retry_failed": True} if retry_failed else {})
+        ),
         key=key,
     )
 

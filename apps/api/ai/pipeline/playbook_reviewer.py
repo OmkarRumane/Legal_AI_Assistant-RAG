@@ -148,31 +148,40 @@ class PlaybookReviewer:
         clauses: list[Clause],
         profile: Optional[ContractProfile],
         profile_text: str,
+        done: Optional[dict[str, PlaybookFinding]] = None,
     ) -> tuple[Optional[str], list[PlaybookFinding], list[str]]:
-        """Return (playbook_name, findings in rule order, errors)."""
+        """Return (playbook_name, findings in rule order, errors).
+
+        Rules in done keep that finding and are not checked again."""
         playbook, _ = self.playbook_loader()
         contract_type = profile.contract_type if profile else None
         rules = [r for r in playbook.rules if r.applies(contract_type)]
         if not rules or not clauses:
             return playbook.name, [], []
 
+        results: dict[str, PlaybookFinding] = {
+            r.rule_id: done[r.rule_id] for r in rules if done and r.rule_id in done
+        }
+        pending = [r for r in rules if r.rule_id not in results]
+        if not pending:
+            return playbook.name, [results[r.rule_id] for r in rules], []
+
         profile_text = strip_fences(profile_text)
         try:
-            mapping = self._map_rules(rules, clauses, profile_text)
+            mapping = self._map_rules(pending, clauses, profile_text)
         except Exception as exc:  # LLM/network/validation error
             logger.warning(f"playbook mapping failed: {exc}")
             return (
                 playbook.name,
-                [],
+                list(results.values()),
                 [f"playbook: could not match rules to clauses ({type(exc).__name__})"],
             )
 
         by_id = {c.clause_id: c for c in clauses}
-        results: dict[str, PlaybookFinding] = {}
         errors: list[str] = []
 
         to_assess = []
-        for rule in rules:
+        for rule in pending:
             if mapping[rule.rule_id]:
                 to_assess.append(rule)
             else:

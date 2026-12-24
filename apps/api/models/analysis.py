@@ -136,6 +136,7 @@ class ContractAnalysis(BaseModel):
     compliance: list[ComplianceFinding]
     missing_clauses: list[MissingClause] = Field(default_factory=list)
     playbook_name: Optional[str] = None
+    playbook_key: Optional[str] = None
     playbook: list[PlaybookFinding] = Field(
         default_factory=list,
         description="Each applicable playbook rule and how the contract fares",

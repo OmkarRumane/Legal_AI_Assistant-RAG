@@ -433,3 +433,16 @@ def test_progress_list_marks_failed_steps():
     text = " ".join(m.value for m in app.markdown)
     assert "⚠️ Risk review (had errors)" in text
     assert "✓ Split the contract into clauses" in text
+
+
+def test_progress_bar_says_when_waiting_for_the_rate_limit():
+    class WaitingAPI(FakeAPI):
+        def job(self, status, *args, **kwargs):
+            job = super().job(status, *args, **kwargs)
+            return {**job, "rate_limit_wait": 30} if status == "running" else job
+
+    with patch("streamlit.progress") as progress:
+        run_page("analyze.py", WaitingAPI(), "Review whole contract")
+
+    texts = [c.kwargs["text"] for c in progress.return_value.progress.call_args_list]
+    assert "Reviewing the contract: waiting for Groq's rate limit, about 30s left" in texts

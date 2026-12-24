@@ -60,7 +60,12 @@ def _wait_for_job(job: dict, title: str) -> bool:
             st.error(_detail(response))
             return False
         job = response.json()
-        bar.progress(min(float(job["progress"]), 1.0), text=f"{title}: {md_escape(job['step'])}")
+        step = md_escape(job["step"])
+        if job.get("rate_limit_wait"):
+            left = int(job["rate_limit_wait"])
+            left_text = f"{left}s" if left < 90 else f"{round(left / 60)} min"
+            step = f"waiting for Groq's rate limit, about {left_text} left"
+        bar.progress(min(float(job["progress"]), 1.0), text=f"{title}: {step}")
         if job["steps_done"]:
             failed = job.get("steps_failed") or []
             checklist.markdown(

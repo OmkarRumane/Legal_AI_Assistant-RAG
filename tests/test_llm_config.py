@@ -176,3 +176,10 @@ def test_stopping_ends_a_rate_limit_wait(clock, monkeypatch):
         llm.invoke_with_retry(runnable, "prompt")
     assert clock.sleeps == []
     runnable.invoke.assert_not_called()
+
+
+def test_cooldown_remaining_counts_down(clock):
+    assert llm.cooldown_remaining() == 0.0
+    llm._start_cooldown(30)
+    clock.now += 12
+    assert llm.cooldown_remaining() == 18.0

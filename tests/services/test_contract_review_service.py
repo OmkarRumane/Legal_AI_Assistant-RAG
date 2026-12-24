@@ -1,6 +1,8 @@
 import uuid
 from unittest.mock import MagicMock, patch
 
+from apps.api.db import metadata_store
+from apps.api.db.metadata_store import save_document
 from apps.api.services import contract_review_service as crs
 
 
@@ -55,3 +57,20 @@ def test_review_document_maps_pipeline_state(sample_contract):
     assert result.clause_count == 6
     assert result.errors == ["risk: clauses C1-C2 could not be analysed (TimeoutError)"]
     assert result.generated_at.tzinfo is not None
+
+
+def test_retry_passes_the_saved_review_to_the_pipeline(sample_contract, tmp_path, monkeypatch):
+    monkeypatch.setattr(metadata_store, "PROCESSED_DIR", str(tmp_path))
+    doc_id = str(uuid.uuid4())
+    save_document(doc_id, {"filename": "msa.docx"}, sample_contract)
+    pipeline = MagicMock()
+    pipeline.stream.return_value = [("values", {"clauses": []})]
+    service = crs.ContractReviewService(pipeline)
+
+    first = service.review_document(doc_id, retry_failed=True)
+    assert "previous" not in pipeline.stream.call_args.args[0]
+
+    service.review_document(doc_id, retry_failed=True)
+    inputs = pipeline.stream.call_args.args[0]
+    assert inputs["previous"] == first
+    assert inputs["reuse_playbook"] is True

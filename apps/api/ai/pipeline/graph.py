@@ -24,6 +24,7 @@ from typing import Annotated, Any, Optional, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
+from apps.api.ai.checklists import pick_checklist
 from apps.api.ai.chunking.clause_extractor import extract_clauses
 from apps.api.ai.pipeline.contract_steps import profile_to_text
 from apps.api.ai.pipeline.verifier import verify_findings, verify_playbook_findings
@@ -54,6 +55,7 @@ class PipelineState(TypedDict, total=False):
     compliance: list[Any]
     missing_clauses: list[MissingClause]
     playbook_name: Optional[str]
+    checklist: Optional[str]
     playbook: list[Any]
     executive_summary: Optional[ExecutiveSummary]
     # Written by parallel branches (and later steps), so they need reducers to merge
@@ -128,14 +130,24 @@ def build_pipeline(
         if _succeeded(previous, "missing_clauses"):
             return {
                 "missing_clauses": previous.missing_clauses,
+                "checklist": previous.checklist,
                 "rejected": _rejected_before(previous, "missing_clause"),
             }
+        profile = state.get("profile")
+        checklist = pick_checklist(profile.contract_type if profile else None)
         items, rejected, errors = missing_detector.detect(
-            clauses, profile_to_text(state.get("profile"))
+            clauses,
+            profile_to_text(profile),
+            **({"checklist": checklist.items} if checklist else {}),
         )
         if previous and errors and not items:
             items = previous.missing_clauses
-        return {"missing_clauses": items, "rejected": rejected, "errors": errors}
+        return {
+            "missing_clauses": items,
+            "checklist": checklist.name if checklist else None,
+            "rejected": rejected,
+            "errors": errors,
+        }
 
     def check_playbook(state: PipelineState) -> dict:
         clauses = state.get("clauses") or []

@@ -258,3 +258,28 @@ def test_playbook_branch_runs_and_is_verified(sample_contract):
         "not_addressed",
         "needs_review",
     ]
+
+
+def test_retry_runs_only_the_failed_steps(sample_contract):
+    from datetime import datetime, timezone
+
+    from apps.api.models.analysis import ContractAnalysis
+
+    previous = ContractAnalysis(
+        document_id="d",
+        generated_at=datetime.now(timezone.utc),
+        clause_count=6,
+        risks=[],
+        obligations=[],
+        compliance=[],
+        errors=["risk: clauses C0-C5 could not be analysed (RateLimitError)"],
+    )
+    reviewers = {k: FakeReviewer(lambda cs: []) for k in ("risk", "obligation", "compliance")}
+    state = build_pipeline(reviewers).invoke(
+        {"text": sample_contract, "errors": [], "previous": previous}
+    )
+
+    assert reviewers["risk"].seen_clause_ids
+    assert reviewers["obligation"].seen_clause_ids is None
+    assert reviewers["compliance"].seen_clause_ids is None
+    assert state["errors"] == []

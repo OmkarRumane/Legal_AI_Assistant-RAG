@@ -92,7 +92,7 @@ def verify_playbook_findings(
     kept: list[Any] = []
     rejected: list[RejectedFinding] = []
     for finding in findings:
-        if finding.based_on_absence or finding.status == "not_addressed":
+        if finding.based_on_absence or finding.status in ("not_addressed", "needs_review"):
             kept.append(finding)
             continue
 

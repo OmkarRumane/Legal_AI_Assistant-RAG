@@ -7,8 +7,9 @@ questions with cited clauses, and produce a redlined Word file.
 ## Stack
 - **API:** FastAPI (`apps/api`), Pydantic v2, settings from `.env` via `apps/api/core/config.py`
 - **LLM:** Groq `openai/gpt-oss-120b` (configurable with `LLM_MODEL`) through `langchain-groq`
-- **Clauses:** `ai/chunking/clause_extractor.py` splits contracts deterministically. There are no embeddings or vector store:
-  contracts are small enough for the model to pick clauses from a one-line outline
+- **Clauses:** `ai/chunking/clause_extractor.py` splits contracts deterministically
+- **RAG (Q&A only):** `ai/rag/` embeds clauses locally (FastEmbed) into Chroma (`data/vector_db/`).
+  The full review does not retrieve: it reads every clause
 - **UI:** Streamlit (`apps/ui`), which calls the API at `http://localhost:8000/api/v1`
 - **Package manager:** `uv` (Python ≥ 3.10)
 
@@ -38,8 +39,8 @@ POST /redlines/documents/{id}/jobs → background job; then GET /redlines/docume
 POST /redlines/documents/{id} → (blocking) RedlineService: latest saved review → RedlineDrafter (LLM edits per clause,
                        anchored + verified) → utils/docx_redline (tracked changes + comments) → .docx
 GET/PUT/DELETE /playbook → view, save or reset the company playbook (standard + fallback positions)
-POST /analysis/documents/{id}/questions → QuestionService → QuestionAnswerer: pick clauses from outline
-                       (long contracts) → answer with citations → verify quotes → status answered/not_in_contract/unverified
+POST /analysis/documents/{id}/questions → QuestionService → QuestionAnswerer: retrieve this document's closest
+                       clauses (long contracts) → answer with citations → verify quotes → status answered/not_in_contract/unverified
 ```
 
 ## Layout
@@ -48,6 +49,7 @@ POST /analysis/documents/{id}/questions → QuestionService → QuestionAnswerer
 | `apps/api/api/v1/routes/` | HTTP routes only. Keep them thin and call services |
 | `apps/api/services/` | Business logic; `jobs.py` runs slow work in a background thread pool with progress (in memory: lost on restart, results are on disk) |
 | `apps/api/ai/pipeline/` | Agent pipeline: `graph.py` (LangGraph), `review_agent.py`, `contract_steps.py` (classifier, missing clauses, summary), `playbook_reviewer.py`, `redline_drafter.py`, `question_answerer.py`, `verifier.py` |
+| `apps/api/ai/rag/` | `embeddings.py` (local model), `clause_index.py` (Chroma index, searched per document) |
 | `apps/api/ai/prompts/` | Prompt templates, one module per agent |
 | `apps/api/models/` | Pydantic models for API input and output |
 | `apps/api/db/` | `metadata_store.py` (document text, latest review, latest redline, original upload by id), `playbook_store.py` |
@@ -59,7 +61,7 @@ POST /analysis/documents/{id}/questions → QuestionService → QuestionAnswerer
 
 ## Rules
 - **Never read, print or commit `.env`.** Secrets come from `.env` (template: `.env.example`).
-- **Never commit runtime data:** `data/uploads/`, `data/processed/`, `data/playbook.json`.
+- **Never commit runtime data:** `data/uploads/`, `data/processed/`, `data/vector_db/`, `data/playbook.json`.
 - **Mock LLM calls in tests.** Tests must run offline and must not need a Groq key.
 - **New agent = agent + prompt + schema + test + wiring.** Use the `new-legal-agent` skill.
 - LLM output that the code consumes should be validated with a Pydantic model, not passed on as a raw string.

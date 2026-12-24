@@ -58,6 +58,15 @@ upload ─> extract text ─> split into clauses (numbered headings, with fallba
                               summarize ─> saved review ─> report / redline / Q&A
 ```
 
+### Questions use RAG
+
+At upload, every clause is embedded on your machine (FastEmbed, `BAAI/bge-small-en-v1.5`) and
+stored in a Chroma index under `data/vector_db/`. A question about a long contract retrieves the
+closest clauses of that contract and answers from them; short contracts are sent in full. The
+full review does not use retrieval: it reads every clause. The first upload downloads the
+embedding model into `data/models/`, so it needs internet access and takes longer. Set `EMBEDDING_MODEL` in `.env`
+to use another FastEmbed model.
+
 - **LangGraph** orchestrates the agents. **Groq** (`openai/gpt-oss-120b` by default, set `LLM_MODEL` in `.env` to change) does the
   reading, and every LLM output is validated with **Pydantic** structured output.
 - Reviews and redlines run as **background jobs**, so the UI can show live progress.
@@ -99,6 +108,7 @@ apps/api/
   ai/pipeline/       LangGraph graph, review agents, classifier, playbook, Q&A, redline drafter, verifier
   ai/prompts/        prompt templates
   ai/chunking/       clause extractor
+  ai/rag/            embeddings and the clause vector index
   ai/loaders/        PDF / DOCX / XLSX text extraction
   models/            Pydantic models
   db/                document, review, redline and playbook storage (JSON files under data/)

@@ -26,7 +26,8 @@ def test_uses_clauses_and_review_profile_when_available():
     service = QuestionService(answerer)
 
     service.ask(doc_id, "How long?")
-    question, clauses, profile = answerer.answer.call_args.args
+    document_id, question, clauses, profile = answerer.answer.call_args.args
+    assert document_id == doc_id
     assert question == "How long?" and [c.clause_id for c in clauses] == ["C1", "C2"]
     assert profile == "Unknown"  # not reviewed yet
 
@@ -43,7 +44,7 @@ def test_uses_clauses_and_review_profile_when_available():
         ).model_dump_json(),
     )
     service.ask(doc_id, "How long?")
-    assert "Type: Lease" in answerer.answer.call_args.args[2]
+    assert "Type: Lease" in answerer.answer.call_args.args[3]
 
 
 def test_unknown_document():

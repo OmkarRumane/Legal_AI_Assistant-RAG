@@ -1,8 +1,12 @@
 from datetime import datetime, timezone
 
+from loguru import logger
+
+from apps.api.ai.chunking.clause_extractor import extract_clauses
 from apps.api.ai.loaders.docx_loader import load_docx_text
 from apps.api.ai.loaders.excel_loader import load_excel_text
 from apps.api.ai.loaders.pdf_loader import load_pdf_text
+from apps.api.ai.rag.clause_index import get_clause_index
 from apps.api.db.metadata_store import save_document
 from apps.api.models.document import DocumentMetadata
 from apps.api.utils.file_utils import save_uploaded_file
@@ -47,5 +51,10 @@ class DocumentService:
 
         # Keep the full text: reviews, questions and redlines all work from it
         save_document(document_id, metadata.model_dump(mode="json"), text)
+
+        try:
+            get_clause_index().index(document_id, extract_clauses(text))
+        except Exception as exc:
+            logger.warning(f"could not index document {document_id}: {type(exc).__name__}: {exc}")
 
         return {"metadata": metadata, "text": text}

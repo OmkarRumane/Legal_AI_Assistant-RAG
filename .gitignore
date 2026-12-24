@@ -17,6 +17,7 @@ wheels/
 # Runtime data (user uploads, vector index)
 data/uploads/
 data/vector_db/
+data/models/
 data/processed/
 data/playbook.json
 

@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
 
     groq_api_key: str | None = None
+    # public deployment: every user brings a key, uploads expire, API docs are off
+    public_mode: bool = False
+    retention_hours: float = Field(default=24, gt=0)
 
     # Groq retires models: every AI step failing with NotFoundError -> pick a current one
     # https://console.groq.com/docs/models

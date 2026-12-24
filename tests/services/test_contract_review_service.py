@@ -1,6 +1,8 @@
 import uuid
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from apps.api.db import metadata_store
 from apps.api.db.metadata_store import save_document
 from apps.api.services import contract_review_service as crs
@@ -74,3 +76,20 @@ def test_retry_passes_the_saved_review_to_the_pipeline(sample_contract, tmp_path
     inputs = pipeline.stream.call_args.args[0]
     assert inputs["previous"] == first
     assert inputs["reuse_playbook"] is True
+
+
+def test_failed_rerun_keeps_the_earlier_results(sample_contract, tmp_path, monkeypatch):
+    monkeypatch.setattr(metadata_store, "PROCESSED_DIR", str(tmp_path))
+    doc_id = str(uuid.uuid4())
+    save_document(doc_id, {"filename": "msa.docx"}, sample_contract)
+    pipeline = MagicMock()
+    missing = {"clause_name": "Force Majeure", "importance": "High",
+               "why_it_matters": "x", "suggested_wording": "y"}
+    service = crs.ContractReviewService(pipeline)
+    pipeline.stream.return_value = [("values", {"clauses": [], "missing_clauses": [missing]})]
+    service.review_document(doc_id)
+
+    pipeline.stream.return_value = [("values", {"clauses": [], "errors": ["risk: x"]})]
+    with pytest.raises(crs.ReviewFailedError):
+        service.review_document(doc_id)
+    assert "Force Majeure" in metadata_store.load_analysis(doc_id)

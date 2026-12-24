@@ -6,7 +6,7 @@
    positions. These run concurrently. Rules with no matching clause are reported as
    "not_addressed" without an LLM call.
 
-The playbook is loaded on every run, so edits on the Playbook page apply to the next review.
+A review uses the playbook sent with it, else the built-in default.
 """
 
 from collections.abc import Callable
@@ -22,7 +22,7 @@ from apps.api.ai.prompts.playbook_prompts import (
     PLAYBOOK_RULE_PROMPT,
 )
 from apps.api.core.llm import invoke_with_retry, structured_output
-from apps.api.db.playbook_store import load_playbook
+from apps.api.db.playbook_store import load_default_playbook
 from apps.api.models.analysis import Clause, ContractProfile
 from apps.api.models.playbook import (
     Playbook,
@@ -60,7 +60,7 @@ class PlaybookReviewer:
     def __init__(
         self,
         llm: Any,
-        playbook_loader: Callable[[], tuple[Playbook, bool]] = load_playbook,
+        playbook_loader: Callable[[], Playbook] = load_default_playbook,
         max_workers: int = MAX_WORKERS,
     ):
         self.map_llm = structured_output(llm, RuleClauseMap)
@@ -149,11 +149,12 @@ class PlaybookReviewer:
         profile: Optional[ContractProfile],
         profile_text: str,
         done: Optional[dict[str, PlaybookFinding]] = None,
+        playbook: Optional[Playbook] = None,
     ) -> tuple[Optional[str], list[PlaybookFinding], list[str]]:
         """Return (playbook_name, findings in rule order, errors).
 
         Rules in done keep that finding and are not checked again."""
-        playbook, _ = self.playbook_loader()
+        playbook = playbook or self.playbook_loader()
         contract_type = profile.contract_type if profile else None
         rules = [r for r in playbook.rules if r.applies(contract_type)]
         if not rules or not clauses:

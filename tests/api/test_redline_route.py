@@ -77,7 +77,7 @@ def test_not_reviewed_is_409_and_unknown_is_404():
 
 
 def test_missing_key_is_503(monkeypatch, reviewed_document):
-    def no_key():
+    def no_key(api_key=None):
         raise RuntimeError("GROQ_API_KEY is not set.")
 
     monkeypatch.setattr(redlines, "get_redline_service", no_key)

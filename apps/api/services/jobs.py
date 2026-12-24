@@ -17,12 +17,15 @@ from typing import Callable, Literal, Optional
 from loguru import logger
 from pydantic import BaseModel, Field
 
+from apps.api.core.config import settings
+
 JobKind = Literal["review", "redline"]
 JobStatus = Literal["queued", "running", "done", "failed"]
 ProgressFn = Callable[..., None]  # (step just finished, fraction 0..1, failed=False)
 
 MAX_JOBS_KEPT = 200
-MAX_WORKERS = 2
+MAX_WORKERS = 16  # jobs mostly wait on Groq
+MAX_PUBLIC_JOBS_PER_KEY = 2  # one user's waiting jobs must not fill the pool
 
 # Other errors are reported by type only: messages may contain file paths or model output.
 SAFE_ERROR_TYPES: tuple[type[Exception], ...] = (LookupError,)
@@ -41,11 +44,16 @@ def public_error(exc: Exception) -> str:
     return f"{type(exc).__name__}: the step failed. Details are in the API log."
 
 
+class TooManyJobsError(Exception):
+    pass
+
+
 class Job(BaseModel):
     job_id: str
     kind: JobKind
     document_id: str
     key: str = Field("", description="Inputs fingerprint; a running job is reused only if equal")
+    bucket: str = Field("", exclude=True, description="Rate-limit bucket of the key used")
     status: JobStatus = "queued"
     progress: float = Field(0.0, ge=0.0, le=1.0)
     step: str = "Waiting to start"
@@ -104,6 +112,7 @@ class JobManager:
         document_id: str,
         work: Callable[[ProgressFn], None],
         key: str = "",
+        bucket: str = "",
     ) -> Job:
         """Same kind + document + key already queued/running -> returns that job, starts nothing."""
         with self._lock:
@@ -115,12 +124,22 @@ class JobManager:
                     and job.status in ("queued", "running")
                 ):
                     return job
+            if settings.public_mode and bucket:
+                active = sum(
+                    j.bucket == bucket and j.status in ("queued", "running")
+                    for j in self._jobs.values()
+                )
+                if active >= MAX_PUBLIC_JOBS_PER_KEY:
+                    raise TooManyJobsError(
+                        "You already have reviews running. Wait for one to finish."
+                    )
             now = _now()
             job = Job(
                 job_id=str(uuid.uuid4()),
                 kind=kind,
                 document_id=document_id,
                 key=key,
+                bucket=bucket,
                 created_at=now,
                 updated_at=now,
             )

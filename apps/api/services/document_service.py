@@ -1,13 +1,18 @@
+import os
 from datetime import datetime, timezone
+from pathlib import Path
 
 from apps.api.ai.loaders.docx_loader import load_docx_text
 from apps.api.ai.loaders.excel_loader import load_excel_text
 from apps.api.ai.loaders.pdf_loader import load_pdf_text
-from apps.api.db.metadata_store import save_document
+from apps.api.core.config import settings
+from apps.api.db.metadata_store import purge_documents, save_document
 from apps.api.models.document import DocumentMetadata
 from apps.api.utils.file_utils import save_uploaded_file
 
 SUPPORTED_EXTENSIONS = {"pdf", "docx", "xlsx"}
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_TEXT_CHARS = 400_000  # bounds what one contract can cost in AI calls
 
 
 class DocumentService:
@@ -19,8 +24,21 @@ class DocumentService:
         if extension not in SUPPORTED_EXTENSIONS:
             raise ValueError(f"Unsupported file format '.{extension}'. Supported: PDF, DOCX, XLSX")
 
-        file_path, document_id = save_uploaded_file(file)
+        if file.file.seek(0, os.SEEK_END) > MAX_UPLOAD_BYTES:
+            raise ValueError("The file is larger than 10 MB")
+        file.file.seek(0)
+        if settings.public_mode:
+            purge_documents(settings.retention_hours)
 
+        file_path, document_id = save_uploaded_file(file)
+        try:
+            return DocumentService._extract(file, extension, file_path, document_id)
+        except Exception:
+            Path(file_path).unlink(missing_ok=True)  # nothing usable: don't keep the upload
+            raise
+
+    @staticmethod
+    def _extract(file, extension, file_path, document_id):
         page_count = None
 
         if extension == "pdf":
@@ -35,6 +53,9 @@ class DocumentService:
                 "No text could be extracted from this document "
                 "(it may be a scanned PDF or image-only file)"
             )
+
+        if len(text) > MAX_TEXT_CHARS:
+            raise ValueError("This contract is too long to review")
 
         metadata = DocumentMetadata(
             document_id=document_id,

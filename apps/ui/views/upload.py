@@ -31,4 +31,16 @@ if metadata:
         st.success(f"Uploaded {md_escape(metadata['filename'])}")
         st.caption(f"Document ID: {md_escape(metadata['document_id'])}")
         if st.button("Continue to review →"):
-            st.switch_page("pages/analyze.py")
+            st.switch_page("views/analyze.py")
+
+current = st.session_state.get("last_document_id")
+if current and st.button("🗑️ Delete my contract from the server"):
+    response = call_api("DELETE", f"/documents/{current}")
+    if response is not None and response.status_code in (204, 404):
+        for name in ("last_document_id", "last_document_name", "last_analysis"):
+            st.session_state.pop(name, None)
+        for name in ("just_uploaded", "redline"):
+            st.session_state.pop(name, None)
+        st.success("Deleted the contract and its review.")
+    elif response is not None:
+        st.error(md_escape(error_detail(response)))

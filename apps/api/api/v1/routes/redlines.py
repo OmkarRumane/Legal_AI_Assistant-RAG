@@ -5,6 +5,8 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
+from apps.api.api.v1.deps import groq_key
+from apps.api.core.llm import key_bucket, resolve_key
 from apps.api.db.metadata_store import (
     AnalysisNotFoundError,
     DocumentNotFoundError,
@@ -25,9 +27,9 @@ MAX_HEADER_NOTES = 15
 DOCX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
-def redline_service() -> RedlineService:
+def redline_service(api_key: Optional[str] = Depends(groq_key)) -> RedlineService:
     try:
-        return get_redline_service()
+        return get_redline_service(api_key)
     except RuntimeError as exc:  # e.g. GROQ_API_KEY missing
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -105,6 +107,7 @@ def create_redline(
 def start_redline_job(
     document_id: str,
     review_generated_at: Optional[datetime] = Query(None, description=REVIEW_AT_HELP),
+    api_key: Optional[str] = Depends(groq_key),
     service: RedlineService = Depends(redline_service),
     jobs: JobManager = Depends(get_job_manager),
 ):
@@ -116,11 +119,13 @@ def start_redline_job(
             status_code=409,
             detail="A review of this contract is still running. Create the redline when it finishes.",
         )
+    bucket = key_bucket(resolve_key(api_key))
     return jobs.submit(
         "redline",
         document_id,
         lambda progress: service.build(document_id, progress, review_generated_at),
-        key=review_generated_at.isoformat() if review_generated_at else "",
+        key=f"{bucket}:{review_generated_at.isoformat() if review_generated_at else ''}",
+        bucket=bucket,
     )
 
 

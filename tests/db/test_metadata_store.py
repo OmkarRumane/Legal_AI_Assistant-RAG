@@ -48,11 +48,13 @@ def test_analysis_round_trip_and_missing(tmp_path, monkeypatch):
         AnalysisNotFoundError,
         load_analysis,
         save_analysis,
+        save_document,
     )
 
     doc_id = str(uuid.uuid4())
     with pytest.raises(AnalysisNotFoundError):
         load_analysis(doc_id)
+    save_document(doc_id, {}, "text")
     save_analysis(doc_id, '{"ok": true}')
     assert load_analysis(doc_id) == '{"ok": true}'
 
@@ -70,3 +72,51 @@ def test_find_upload(tmp_path, monkeypatch):
     assert find_upload(doc_id).endswith(f"{doc_id}.DOCX")
     with pytest.raises(DocumentNotFoundError):
         find_upload("../secrets")
+
+
+def test_delete_and_purge_remove_everything_for_a_document(tmp_path, monkeypatch):
+    import os
+    import uuid
+
+    from apps.api.db import metadata_store as store
+
+    monkeypatch.setattr(store, "PROCESSED_DIR", str(tmp_path / "processed"))
+    monkeypatch.setattr(store, "UPLOAD_DIR", str(tmp_path / "uploads"))
+    old, new = str(uuid.uuid4()), str(uuid.uuid4())
+    for doc_id in (old, new):
+        store.save_document(doc_id, {}, "text")
+        store.save_analysis(doc_id, "{}")
+    past = 1_000_000
+    os.utime(tmp_path / "processed" / f"{old}.json", (past, past))
+
+    assert store.purge_documents(24) == 1
+    assert sorted(os.listdir(tmp_path / "processed")) == sorted(
+        [f"{new}.json", f"{new}.analysis.json"]
+    )
+    store.delete_document(new)
+    assert os.listdir(tmp_path / "processed") == []
+
+
+def test_results_are_not_written_back_after_delete_and_orphans_expire(tmp_path, monkeypatch):
+    import os
+    import uuid
+
+    import pytest
+
+    from apps.api.db import metadata_store as store
+
+    monkeypatch.setattr(store, "PROCESSED_DIR", str(tmp_path))
+    monkeypatch.setattr(store, "UPLOAD_DIR", str(tmp_path / "uploads"))
+    doc_id = str(uuid.uuid4())
+    store.save_document(doc_id, {}, "text")
+    store.delete_document(doc_id)
+    with pytest.raises(store.DocumentNotFoundError):
+        store.save_analysis(doc_id, "{}")
+    with pytest.raises(store.DocumentNotFoundError):
+        store.save_redline(doc_id, b"x", {})
+
+    for name in (f"{doc_id}.redline-abc.docx", "tmp123.tmp", ".gitkeep"):
+        (tmp_path / name).write_text("x")
+        os.utime(tmp_path / name, (1_000_000, 1_000_000))
+    store.purge_documents(24)
+    assert os.listdir(tmp_path) == [".gitkeep"]

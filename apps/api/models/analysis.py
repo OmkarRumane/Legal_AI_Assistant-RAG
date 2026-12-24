@@ -10,7 +10,7 @@ from apps.api.models.playbook import PlaybookFinding
 
 
 class Clause(BaseModel):
-    clause_id: str = Field(description="Stable id such as 'C3', used for citations")
+    clause_id: str = Field(description="The contract's own clause number, such as 'C3' or 'C6.1', used for citations")
     heading: str = Field(
         description="Clause number/title as written, e.g. '7. Termination'"
     )
@@ -127,6 +127,7 @@ class ContractAnalysis(BaseModel):
     document_id: str
     filename: Optional[str] = None
     generated_at: datetime
+    clause_numbering: int = Field(2, description="2: ids follow the contract's numbers")
     clause_count: int
     profile: Optional[ContractProfile] = None
     executive_summary: Optional[ExecutiveSummary] = None

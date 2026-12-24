@@ -14,7 +14,7 @@ def test_numbered_contract_is_split_into_clauses(sample_contract):
         "4. Termination",
         "5. Governing Law",
     ]
-    assert [c.clause_id for c in clauses] == ["C1", "C2", "C3", "C4", "C5", "C6"]
+    assert [c.clause_id for c in clauses] == ["C0", "C1", "C2", "C3", "C4", "C5"]
     assert "unlimited" in clauses[3].text
 
 
@@ -118,3 +118,14 @@ def test_single_huge_sentence_is_hard_split(monkeypatch):
     parts = [c for c in extract_clauses(text) if c.heading.startswith("1. Scope")]
     assert len(parts) > 1
     assert all(len(c.text) <= 50 for c in parts)
+
+
+def test_ids_follow_the_contract_numbering(monkeypatch):
+    monkeypatch.setattr(clause_extractor, "MAX_CLAUSE_CHARS", 60)
+    text = (
+        "Agreement.\n1. Scope\n1.1 Services\nB.\n2. Fees\n"
+        + " ".join(f"Sentence number {i}." for i in range(5))
+    )
+    ids = [c.clause_id for c in extract_clauses(text)]
+    assert ids[:4] == ["C0", "C1", "C1.1", "C2"]
+    assert ids[4] == "C2-p2"

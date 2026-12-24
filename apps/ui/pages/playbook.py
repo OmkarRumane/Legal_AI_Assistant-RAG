@@ -1,8 +1,9 @@
+import os
 import requests
 import streamlit as st
 from components.playbook_table import to_frame, to_rules
 
-API_URL = "http://localhost:8000/api/v1"
+API_URL = os.getenv("API_URL", "http://localhost:8000/api/v1")
 SEVERITIES = ["High", "Medium", "Low"]
 
 st.header("📘 Playbook")

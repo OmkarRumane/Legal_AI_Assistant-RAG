@@ -8,7 +8,7 @@ import requests
 import streamlit as st
 from components.report_markdown import md_escape
 
-API_URL = "http://localhost:8000/api/v1"
+API_URL = os.getenv("API_URL", "http://localhost:8000/api/v1")
 RISK_ICON = {"High": "🔴", "Medium": "🟠", "Low": "🟢"}
 PLAYBOOK_STATUS = {
     "meets": "✅ Meets",

@@ -509,3 +509,17 @@ def test_failed_upload_clears_the_previous_success():
 
     assert not app.success
     assert app.error[0].value == "Unsupported file"
+
+
+def test_retry_button_reruns_only_failed_steps():
+    partial = {**ANALYSIS, "errors": ["risk: clauses C1-C13 could not be analysed (X)"]}
+    api = FakeAPI(analysis=partial, saved=True)
+    seen = []
+
+    def spy(method, url, **kwargs):
+        seen.append((method, kwargs.get("params")))
+        return api(method, url, **kwargs)
+
+    run_page("analyze.py", spy, "Retry failed steps")
+
+    assert ("POST", {"retry_failed": True}) in seen

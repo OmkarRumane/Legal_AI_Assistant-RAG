@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Callable, Optional
@@ -21,7 +22,13 @@ from apps.api.ai.prompts.contract_profile_prompts import (
     SUMMARY_PROMPT,
 )
 from apps.api.core.llm import get_llm
-from apps.api.db.metadata_store import load_document, save_analysis
+from apps.api.db.metadata_store import (
+    AnalysisNotFoundError,
+    load_analysis,
+    load_document,
+    save_analysis,
+)
+from apps.api.db.playbook_store import load_playbook, playbook_key
 from apps.api.models.analysis import (
     ComplianceFindings,
     ContractAnalysis,
@@ -43,6 +50,17 @@ STEP_LABELS = {
     "verify": "Verified quotes against the contract",
     "summarize": "Wrote the executive summary",
 }
+
+
+def _load_previous(document_id: str) -> Optional[ContractAnalysis]:
+    """The saved review, if its clause ids still apply."""
+    try:
+        raw = load_analysis(document_id)
+        if "clause_numbering" not in json.loads(raw):
+            return None
+        return ContractAnalysis.model_validate_json(raw)
+    except (AnalysisNotFoundError, ValueError):
+        return None
 
 
 class ContractReviewService:
@@ -73,17 +91,25 @@ class ContractReviewService:
         )
 
     def review_document(
-        self, document_id: str, progress: Optional[Callable[..., None]] = None
+        self,
+        document_id: str,
+        progress: Optional[Callable[..., None]] = None,
+        retry_failed: bool = False,
     ) -> ContractAnalysis:
         """Raises DocumentNotFoundError.
 
         progress(step, fraction, failed): called per finished pipeline step."""
         document = load_document(document_id)
+        key = playbook_key(load_playbook()[0])
+        inputs: dict = {"text": document["text"], "errors": []}
+        if retry_failed and (previous := _load_previous(document_id)):
+            inputs["previous"] = previous
+            inputs["reuse_playbook"] = previous.playbook_key == key
         total = len(STEP_LABELS)
         finished = 0
         state: dict = {}
         for mode, chunk in self.pipeline.stream(
-            {"text": document["text"], "errors": []}, stream_mode=["updates", "values"]
+            inputs, stream_mode=["updates", "values"]
         ):
             if mode == "values":
                 state = chunk  # full state; last = result
@@ -107,6 +133,7 @@ class ContractReviewService:
             compliance=state.get("compliance") or [],
             missing_clauses=state.get("missing_clauses") or [],
             playbook_name=state.get("playbook_name"),
+            playbook_key=key,
             playbook=state.get("playbook") or [],
             rejected=state.get("rejected") or [],
             errors=state.get("errors") or [],

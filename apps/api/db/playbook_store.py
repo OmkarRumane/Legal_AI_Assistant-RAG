@@ -5,6 +5,7 @@ PUT /playbook), it is stored in data/playbook.json and used instead. Deleting th
 or calling reset_playbook(), returns to the default.
 """
 
+import hashlib
 import os
 import tempfile
 from pathlib import Path
@@ -65,3 +66,8 @@ def save_playbook(playbook: Playbook) -> None:
 
 def reset_playbook() -> None:
     Path(CUSTOM_PLAYBOOK_PATH).unlink(missing_ok=True)
+
+
+def playbook_key(playbook: Playbook) -> str:
+    """Changes whenever any rule changes."""
+    return hashlib.sha256(playbook.model_dump_json().encode()).hexdigest()[:16]

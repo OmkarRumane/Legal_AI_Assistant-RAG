@@ -13,6 +13,8 @@
 - verify: drops findings whose quotes are not in the contract
 - summarize: executive summary built only from the verified findings
 
+Given a "previous" analysis, only the steps it reports errors for run again.
+
 classifier, missing-clause detector, playbook reviewer and summarizer are optional so the core review still
 works (and tests stay small) without them.
 """
@@ -27,6 +29,7 @@ from apps.api.ai.pipeline.contract_steps import profile_to_text
 from apps.api.ai.pipeline.verifier import verify_findings, verify_playbook_findings
 from apps.api.models.analysis import (
     Clause,
+    ContractAnalysis,
     ContractProfile,
     ExecutiveSummary,
     MissingClause,
@@ -42,6 +45,8 @@ class Reviewer(Protocol):
 
 class PipelineState(TypedDict, total=False):
     text: str
+    previous: Optional[ContractAnalysis]
+    reuse_playbook: bool
     clauses: list[Clause]
     profile: Optional[ContractProfile]
     risks: list[Any]
@@ -57,6 +62,14 @@ class PipelineState(TypedDict, total=False):
 
 
 REVIEW_KEYS = {"risk": "risks", "obligation": "obligations", "compliance": "compliance"}
+
+
+def _succeeded(previous: Optional[ContractAnalysis], step: str) -> bool:
+    return previous is not None and not any(e.startswith(f"{step}:") for e in previous.errors)
+
+
+def _rejected_before(previous: ContractAnalysis, category: str) -> list[RejectedFinding]:
+    return [r for r in previous.rejected if r.category == category]
 
 
 def build_pipeline(
@@ -81,6 +94,9 @@ def build_pipeline(
         clauses = state.get("clauses") or []
         if classifier is None or not clauses:
             return {"profile": None}
+        previous = state.get("previous")
+        if _succeeded(previous, "classifier") and previous.profile:
+            return {"profile": previous.profile}
         profile, errors = classifier.classify(clauses)
         return {"profile": profile, "errors": errors}
 
@@ -89,9 +105,17 @@ def build_pipeline(
             clauses = state.get("clauses") or []
             if not clauses:
                 return {REVIEW_KEYS[category]: []}
+            previous = state.get("previous")
+            if _succeeded(previous, category):
+                return {
+                    REVIEW_KEYS[category]: getattr(previous, REVIEW_KEYS[category]),
+                    "rejected": _rejected_before(previous, category),
+                }
             findings, errors = reviewers[category].review(
                 clauses, profile=profile_to_text(state.get("profile"))
             )
+            if previous and errors and not findings:
+                findings = getattr(previous, REVIEW_KEYS[category])
             return {REVIEW_KEYS[category]: findings, "errors": errors}
 
         return node
@@ -100,19 +124,43 @@ def build_pipeline(
         clauses = state.get("clauses") or []
         if missing_detector is None or not clauses:
             return {"missing_clauses": []}
+        previous = state.get("previous")
+        if _succeeded(previous, "missing_clauses"):
+            return {
+                "missing_clauses": previous.missing_clauses,
+                "rejected": _rejected_before(previous, "missing_clause"),
+            }
         items, rejected, errors = missing_detector.detect(
             clauses, profile_to_text(state.get("profile"))
         )
+        if previous and errors and not items:
+            items = previous.missing_clauses
         return {"missing_clauses": items, "rejected": rejected, "errors": errors}
 
     def check_playbook(state: PipelineState) -> dict:
         clauses = state.get("clauses") or []
         if playbook_reviewer is None or not clauses:
             return {"playbook_name": None, "playbook": []}
+        previous = state.get("previous") if state.get("reuse_playbook") else None
+        done = {f.rule_id: f for f in previous.playbook} if previous else {}
+        if done and _succeeded(previous, "playbook"):
+            return {
+                "playbook_name": previous.playbook_name,
+                "playbook": previous.playbook,
+                "rejected": _rejected_before(previous, "playbook"),
+            }
         name, findings, errors = playbook_reviewer.review(
-            clauses, state.get("profile"), profile_to_text(state.get("profile"))
+            clauses,
+            state.get("profile"),
+            profile_to_text(state.get("profile")),
+            **({"done": done} if done else {}),
         )
-        return {"playbook_name": name, "playbook": findings, "errors": errors}
+        return {
+            "playbook_name": name,
+            "playbook": findings,
+            "rejected": _rejected_before(previous, "playbook") if done else [],
+            "errors": errors,
+        }
 
     def verify(state: PipelineState) -> dict:
         clauses = state.get("clauses") or []
@@ -131,6 +179,11 @@ def build_pipeline(
     def summarize(state: PipelineState) -> dict:
         if summarizer is None or not state.get("clauses"):
             return {"executive_summary": None}
+        previous = state.get("previous")
+        if _succeeded(previous, "summary") and previous.executive_summary:
+            keys = [*REVIEW_KEYS.values(), "missing_clauses", "playbook", "profile"]
+            if all(state.get(k) == getattr(previous, k) for k in keys):
+                return {"executive_summary": previous.executive_summary}
         summary, errors = summarizer.summarize(state, profile_to_text(state.get("profile")))
         return {"executive_summary": summary, "errors": errors}
 

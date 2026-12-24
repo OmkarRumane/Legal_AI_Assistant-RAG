@@ -112,9 +112,12 @@ def load_saved_review(document_id: str) -> dict | None:
     return st.session_state["last_analysis"]
 
 
-def run_review(document_id: str) -> dict | None:
+def run_review(document_id: str, retry_failed: bool = False) -> dict | None:
     """Stores the result in session state for other pages."""
-    job = _start_job(f"/analysis/documents/{document_id}/jobs")
+    job = _start_job(
+        f"/analysis/documents/{document_id}/jobs",
+        params={"retry_failed": True} if retry_failed else None,
+    )
     if job is None or not _wait_for_job(job, "Reviewing the contract"):
         return None
     response = call_api("GET", f"/analysis/documents/{document_id}")
@@ -314,6 +317,9 @@ def show_review_status(data: dict) -> bool:
         with st.expander("Failed steps"):
             for error in errors:
                 st.write(f"- {md_escape(error)}")
+        if st.button("Retry failed steps", help="Keeps the results that already worked."):
+            if run_review(data["document_id"], retry_failed=True):
+                st.rerun()
     else:
         st.success(f"Reviewed {data['clause_count']} clauses of {name}.")
     return True

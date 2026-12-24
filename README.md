@@ -125,5 +125,6 @@ hooks block committing secrets and auto-format Python.
   Run it locally, or add authentication before deploying.
 - Jobs run in the API process and live in memory. Use a single worker, or add a shared queue
   (e.g. Redis) for multi-worker deployments.
-- Scanned (image-only) PDFs need OCR first.
+- Scanned PDFs are read with OCR if Tesseract is installed (found on PATH or through
+  `TESSERACT_CMD`). English only; check the text of poor scans.
 - Not yet benchmarked on a large set of real contracts. Check results before relying on them.

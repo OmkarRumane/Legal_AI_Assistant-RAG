@@ -13,9 +13,9 @@ st.caption(
 )
 
 
-def api(method: str, json: dict | None = None) -> dict | None:
+def api(method: str, json: dict | None = None, path: str = "") -> dict | None:
     try:
-        response = requests.request(method, f"{API_URL}/playbook", json=json, timeout=30)
+        response = requests.request(method, f"{API_URL}/playbook{path}", json=json, timeout=30)
     except requests.RequestException as exc:
         st.error(f"Could not reach the API at {API_URL}. Is it running? ({type(exc).__name__})")
         return None
@@ -42,8 +42,23 @@ if data:
     playbook = data["playbook"]
     if data.get("warning"):
         st.warning(data["warning"])
+    current = data.get("id", "default")
+    options = {"default": "Built-in default", **data.get("saved", {})}
+    if len(options) > 1:
+        chosen = st.selectbox(
+            "Playbook used for reviews",
+            list(options),
+            index=list(options).index(current) if current in options else 0,
+            format_func=options.get,
+            key=f"playbook_choice_{current}",
+        )
+        if chosen != current:
+            switched = api("PUT", {"id": chosen}, path="/active")
+            if switched:
+                st.session_state["playbook"] = switched
+                st.rerun()
     st.info(
-        "Using **your saved playbook**."
+        "Using **your saved playbook**. Save under a new name to keep another one."
         if data["is_custom"]
         else "Using the **built-in default** playbook. Edit the table and save to make it yours."
     )
@@ -53,7 +68,7 @@ if data:
         num_rows="dynamic",
         width="stretch",
         hide_index=True,
-        key="playbook_editor",
+        key=f"playbook_editor_{current}",
         column_config={
             "rule_id": st.column_config.TextColumn(
                 "Rule ID", help="Short unique id; filled from the topic if blank"
@@ -93,7 +108,7 @@ if data:
             st.success(
                 f"Saved {len(saved['playbook']['rules'])} rules. They apply to the next review."
             )
-    if col2.button("↩️ Restore default playbook", disabled=not data["is_custom"]):
+    if col2.button("🗑️ Delete this playbook", disabled=not data["is_custom"]):
         restored = api("DELETE")
         if restored:
             st.session_state["playbook"] = restored

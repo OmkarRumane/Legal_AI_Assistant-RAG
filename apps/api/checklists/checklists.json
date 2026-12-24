@@ -1,0 +1,55 @@
+[
+  {
+    "name": "Non-disclosure agreement",
+    "matches": ["nda", "non-disclosure", "nondisclosure", "confidentiality agreement"],
+    "items": [
+      "Definition of confidential information",
+      "Exclusions (public, already known, independently developed, legally compelled)",
+      "Permitted use and who may receive the information",
+      "Term and how long confidentiality survives",
+      "Return or destruction of information",
+      "Remedies including injunctive relief",
+      "No licence or IP transfer"
+    ]
+  },
+  {
+    "name": "Employment",
+    "matches": ["employment", "offer letter", "appointment letter"],
+    "items": [
+      "Role, duties and place of work",
+      "Salary and statutory benefits (provident fund, gratuity)",
+      "Working hours and leave",
+      "Probation and notice period",
+      "Termination grounds",
+      "Confidentiality and IP assignment",
+      "Prevention of sexual harassment (POSH Act 2013)"
+    ]
+  },
+  {
+    "name": "Lease or leave and licence",
+    "matches": ["lease", "rent", "rental", "leave and licence", "leave and license"],
+    "items": [
+      "Premises description and permitted use",
+      "Rent, escalation and security deposit refund",
+      "Lock-in period and termination notice",
+      "Maintenance, repairs and utilities",
+      "Stamp duty and registration",
+      "Handover and condition of premises"
+    ]
+  },
+  {
+    "name": "Services",
+    "matches": ["service", "services", "msa", "statement of work", "consulting", "software development"],
+    "items": [
+      "Scope of work and deliverables",
+      "Acceptance testing",
+      "Service levels and remedies",
+      "Fees, invoicing and taxes (GST, TDS)",
+      "IP ownership of deliverables",
+      "Data protection (DPDP Act 2023)",
+      "Warranties",
+      "Change control",
+      "Exit and transition assistance"
+    ]
+  }
+]

@@ -81,7 +81,7 @@ ANALYSIS = {
 
 class FakeAPI:
     def __init__(
-        self, analysis=None, redline=None, fail_job=None, start_status=202, start_body=None
+        self, analysis=None, redline=None, fail_job=None, start_status=202, start_body=None, saved=False
     ):
         self.analysis = analysis or ANALYSIS
         self.redline = redline
@@ -90,6 +90,7 @@ class FakeAPI:
         self.start_body = start_body
         self.calls: list[tuple[str, str]] = []
         self.polls = 0
+        self.saved = saved
 
     @staticmethod
     def response(status=200, body=None, content=b"", headers=None):
@@ -129,6 +130,8 @@ class FakeAPI:
                 200, self.job("done", 1.0, ["Split the contract into clauses", "Risk review"])
             )
         if method == "GET" and path.startswith("/analysis/documents/"):
+            if not self.saved and ("POST", f"{path}/jobs") not in self.calls:
+                return self.response(404, {"detail": "not reviewed yet"})
             return self.response(200, self.analysis)
         if method == "GET" and path.startswith("/redlines/documents/"):
             content, stats, review_at = self.redline
@@ -170,6 +173,7 @@ def test_page_runs_review_job_with_progress_and_shows_summary(page, button):
 
     assert not app.exception
     assert api.calls == [
+        ("GET", f"/analysis/documents/{DOC_ID}"),
         ("POST", f"/analysis/documents/{DOC_ID}/jobs"),
         ("GET", "/jobs/job-1"),
         ("GET", "/jobs/job-1"),
@@ -178,7 +182,8 @@ def test_page_runs_review_job_with_progress_and_shows_summary(page, button):
     text = " ".join(m.value for m in app.markdown)
     assert "Overall risk: High" in text
     assert "✓ Risk review" in text
-    assert len(app.dataframe) >= 2
+    assert any("Liability" in e.label for e in app.expander)
+    assert any("Force Majeure" in e.label for e in app.expander)
 
 
 def test_missing_api_key_shows_clear_error():
@@ -334,6 +339,8 @@ def test_question_is_answered_with_citations_and_kept_in_history():
     calls = []
 
     def api(method, url, **kwargs):
+        if method == "GET":
+            return FakeAPI.response(404, {"detail": "not reviewed yet"})
         calls.append((method, url.split("/api/v1", 1)[1], kwargs.get("json")))
         return FakeAPI.response(200, answer)
 
@@ -400,8 +407,9 @@ def test_reports_page_warns_when_a_step_failed():
 
     assert not app.exception
     assert "1 step(s) failed" in app.warning[0].value
-    assert "risk: clauses C1-C13" in app.warning[1].value
+    assert any("risk: clauses C1-C13" in m.value for m in app.expander[0].markdown)
     assert any("may be incomplete" in m.value for m in app.markdown)
+    assert [m.value for m in app.metric][1] == "n/a"
 
 
 def test_reports_page_shows_no_report_when_every_step_failed():
@@ -446,3 +454,58 @@ def test_progress_bar_says_when_waiting_for_the_rate_limit():
 
     texts = [c.kwargs["text"] for c in progress.return_value.progress.call_args_list]
     assert "Reviewing the contract: waiting for Groq's rate limit, about 30s left" in texts
+
+
+@pytest.mark.parametrize("page", ["analyze.py", "reports.py"])
+def test_saved_review_is_shown_without_running_it_again(page):
+    api = FakeAPI(saved=True)
+    app = run_page(page, api)
+
+    assert not app.exception
+    assert api.calls == [("GET", f"/analysis/documents/{DOC_ID}")]
+    assert "Overall risk: High" in " ".join(m.value for m in app.markdown)
+    assert [m.value for m in app.metric][1] == "1"
+
+
+def test_home_page_loads():
+    app = AppTest.from_file(str(UI_DIR / "app.py"), default_timeout=30).run()
+
+    assert not app.exception
+    assert [s.value for s in app.subheader] == ["1. Upload", "2. Analyze", "3. Report"]
+
+
+def test_saved_review_comes_back_after_switching_documents():
+    other = "22222222-2222-2222-2222-222222222222"
+
+    def api(method, url, **kwargs):
+        doc = url.rsplit("/", 1)[1]
+        return FakeAPI.response(200, {**ANALYSIS, "document_id": doc})
+
+    with patch("requests.request", side_effect=api):
+        app = AppTest.from_file(str(UI_DIR / "pages" / "analyze.py"), default_timeout=30)
+        app.session_state["last_document_id"] = DOC_ID
+        app.run()
+        for doc in (other, DOC_ID):
+            app.text_input[0].input(doc).run()
+            assert app.session_state["last_analysis"]["document_id"] == doc
+            assert app.metric
+
+
+def test_failed_upload_clears_the_previous_success():
+    file = MagicMock(type="application/pdf", getvalue=lambda: b"x")
+    file.name = "a.pdf"
+    ok = FakeAPI.response(200, {"metadata": {"document_id": DOC_ID, "filename": "a.pdf"}})
+    bad = FakeAPI.response(400, {"detail": "Unsupported file"})
+
+    with (
+        patch("streamlit.file_uploader", return_value=file),
+        patch("requests.request", side_effect=[ok, bad]),
+    ):
+        app = AppTest.from_file(str(UI_DIR / "pages" / "upload.py"), default_timeout=30)
+        app.run()
+        app.button[0].click().run()
+        assert "Uploaded a" in app.success[0].value
+        app.button[0].click().run()
+
+    assert not app.success
+    assert app.error[0].value == "Unsupported file"

@@ -135,3 +135,18 @@ def test_old_finished_jobs_are_pruned():
 
 def test_unknown_job(manager):
     assert manager.get("nope") is None
+
+
+def test_failed_steps_are_recorded_separately():
+    manager = JobManager(max_workers=1)
+
+    def work(progress):
+        progress("Risk review", 0.5, failed=True)
+        progress("Compliance review", 0.9)
+
+    job = manager.submit("review", "doc", work)
+    manager._pool.shutdown(wait=True)
+
+    done = manager.get(job.job_id)
+    assert done.steps_done == ["Risk review", "Compliance review"]
+    assert done.steps_failed == ["Risk review"]

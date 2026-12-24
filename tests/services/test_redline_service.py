@@ -79,7 +79,7 @@ def test_pdf_upload_is_rebuilt_and_redlined(stored):
 
     steps = []
     content, filename, stats = RedlineService(drafter).build(
-        doc_id, lambda step, fraction: steps.append((step, fraction))
+        doc_id, lambda step, fraction, failed=False: steps.append((step, fraction))
     )
 
     assert filename == "msa_redline.docx"

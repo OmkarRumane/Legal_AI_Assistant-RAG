@@ -425,3 +425,15 @@ def test_reports_page_shows_no_report_when_every_step_failed():
     assert not app.exception
     assert "was not analysed" in app.error[0].value
     assert "Create redlined Word file" not in [b.label for b in app.button]
+
+
+def test_progress_list_marks_failed_steps():
+    class FailedStepAPI(FakeAPI):
+        def job(self, *args, **kwargs):
+            return {**super().job(*args, **kwargs), "steps_failed": ["Risk review"]}
+
+    app = run_page("analyze.py", FailedStepAPI(), "Review whole contract")
+
+    text = " ".join(m.value for m in app.markdown)
+    assert "⚠️ Risk review (had errors)" in text
+    assert "✓ Split the contract into clauses" in text

@@ -56,7 +56,7 @@ class RedlineService:
     def build(
         self,
         document_id: str,
-        progress: Optional[Callable[[str, float], None]] = None,
+        progress: Optional[Callable[..., None]] = None,
         expected_review_at: Optional[datetime] = None,
     ) -> tuple[bytes, str, RedlineStats]:
         """Return (docx bytes, download file name, stats), and save them for later download.
@@ -75,11 +75,11 @@ class RedlineService:
         total = max(self.drafter.count_steps(analysis, clauses), 1) + 1  # +1: writing the file
         done = 0
 
-        def step(message: str) -> None:
+        def step(message: str, failed: bool = False) -> None:
             nonlocal done
             done += 1
             if progress:
-                progress(message, min(done / total, 0.99))
+                progress(message, min(done / total, 0.99), failed=failed)
 
         plan = self.drafter.plan(analysis, clauses, profile_to_text(analysis.profile), step)
 

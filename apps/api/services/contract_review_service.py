@@ -76,11 +76,11 @@ class ContractReviewService:
         )
 
     def review_document(
-        self, document_id: str, progress: Optional[Callable[[str, float], None]] = None
+        self, document_id: str, progress: Optional[Callable[..., None]] = None
     ) -> ContractAnalysis:
         """Raises DocumentNotFoundError if the document was never uploaded.
 
-        progress(step, fraction) is called as each pipeline step finishes."""
+        progress(step, fraction, failed) is called as each pipeline step finishes."""
         document = load_document(document_id)
         total = len(STEP_LABELS)
         finished = 0
@@ -91,9 +91,13 @@ class ContractReviewService:
             if mode == "values":
                 state = chunk  # full state after each step; the last one is the result
             elif progress is not None:
-                for node in chunk:
+                for node, update in chunk.items():
                     finished += 1
-                    progress(STEP_LABELS.get(node, node), min(finished / total, 0.99))
+                    progress(
+                        STEP_LABELS.get(node, node),
+                        min(finished / total, 0.99),
+                        failed=bool((update or {}).get("errors")),
+                    )
         analysis = ContractAnalysis(
             document_id=document_id,
             filename=document.get("metadata", {}).get("filename"),

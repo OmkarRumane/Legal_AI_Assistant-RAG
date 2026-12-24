@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 JobKind = Literal["review", "redline"]
 JobStatus = Literal["queued", "running", "done", "failed"]
-ProgressFn = Callable[[str, float], None]  # (step just finished, fraction done 0..1)
+ProgressFn = Callable[..., None]  # (step just finished, fraction done 0..1, failed=False)
 
 MAX_JOBS_KEPT = 200
 MAX_WORKERS = 2
@@ -56,6 +56,7 @@ class Job(BaseModel):
     progress: float = Field(0.0, ge=0.0, le=1.0)
     step: str = "Waiting to start"
     steps_done: list[str] = Field(default_factory=list)
+    steps_failed: list[str] = Field(default_factory=list)
     error: Optional[str] = None
     created_at: datetime
     updated_at: datetime
@@ -147,7 +148,7 @@ class JobManager:
             return
         self._update(job_id, status="running", step="Starting")
 
-        def progress(step: str, fraction: float) -> None:
+        def progress(step: str, fraction: float, failed: bool = False) -> None:
             if self._cancelled.is_set():
                 raise JobCancelledError("The API was shut down before this job finished")
             with self._lock:
@@ -159,6 +160,7 @@ class JobManager:
                         "step": step,
                         "progress": max(job.progress, min(max(fraction, 0.0), 1.0)),
                         "steps_done": [*job.steps_done, step],
+                        "steps_failed": [*job.steps_failed, *([step] if failed else [])],
                         "updated_at": _now(),
                     }
                 )

@@ -65,7 +65,13 @@ def _wait_for_job(job: dict, title: str) -> bool:
         job = response.json()
         bar.progress(min(float(job["progress"]), 1.0), text=f"{title}: {md_escape(job['step'])}")
         if job["steps_done"]:
-            checklist.markdown("\n".join(f"- ✓ {md_escape(s)}" for s in job["steps_done"]))
+            failed = job.get("steps_failed") or []
+            checklist.markdown(
+                "\n".join(
+                    f"- ⚠️ {md_escape(s)} (had errors)" if s in failed else f"- ✓ {md_escape(s)}"
+                    for s in job["steps_done"]
+                )
+            )
     if job["status"] == "failed":
         st.error(f"{title} failed: {md_escape(job.get('error') or 'unknown error')}")
         return False

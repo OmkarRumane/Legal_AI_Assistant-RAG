@@ -272,7 +272,9 @@ def test_progress_is_reported_per_clause_and_for_new_clauses():
     review = analysis(risks=[risk("C1", "High"), risk("C3", "Medium")], missing=missing)
     messages = []
 
-    drafter.plan(review, CLAUSES, "Unknown", messages.append)
+    drafter.plan(
+        review, CLAUSES, "Unknown", lambda message, failed=False: messages.append(message)
+    )
 
     assert RedlineDrafter.count_steps(review, CLAUSES) == 3
     assert messages == [

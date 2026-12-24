@@ -197,9 +197,9 @@ class RedlineDrafter:
         analysis: ContractAnalysis,
         clauses: list[Clause],
         profile: str,
-        progress: Optional[Callable[[str], None]] = None,
+        progress: Optional[Callable[..., None]] = None,
     ) -> RedlinePlan:
-        """progress(message) is called as each clause (and the new-clause step) is drafted."""
+        """progress(message, failed) is called as each clause (and the new-clause step) is drafted."""
         by_clause, missing = collect_issues(analysis)
         clause_by_id = {c.clause_id: c for c in clauses}
         order = {c.clause_id: i for i, c in enumerate(clauses)}
@@ -247,13 +247,19 @@ class RedlineDrafter:
                 if error:
                     plan.errors.append(error)
                 if progress:
-                    progress(f"Drafted changes for {clause_by_id[cid].heading[:60]}")
+                    progress(
+                        f"Drafted changes for {clause_by_id[cid].heading[:60]}",
+                        failed=bool(error),
+                    )
 
         if missing:
             plan.additions, errors = self._draft_new_clauses(missing, profile)
             plan.errors.extend(errors)
             if progress:
-                progress(f"Drafted {len(plan.additions)} missing clauses")
+                progress(
+                    f"Drafted {len(plan.additions)} missing clauses",
+                    failed=bool(errors),
+                )
         return plan
 
     @staticmethod

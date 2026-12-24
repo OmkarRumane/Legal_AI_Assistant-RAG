@@ -15,6 +15,8 @@ def setup_logging(log_level: str):
         "<level>{level}</level> | "
         "<cyan>{name}</cyan>:<cyan>{function}</cyan> - "
         "<level>{message}</level>",
+        diagnose=False,
+        backtrace=False,
     )
 
     return logger

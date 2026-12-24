@@ -25,8 +25,8 @@ This Agreement is governed by the laws of India and courts at Mumbai have exclus
 
 
 @pytest.fixture(autouse=True)
-def offline_clause_index(tmp_path, monkeypatch):
-    monkeypatch.setattr(clause_index, "VECTOR_DIR", str(tmp_path / "vector_db"))
+def offline_clause_index(tmp_path_factory, monkeypatch):
+    monkeypatch.setattr(clause_index, "VECTOR_DIR", str(tmp_path_factory.mktemp("vector_db")))
     monkeypatch.setattr(embeddings, "embed_passages", fake_embeddings.embed_passages)
     monkeypatch.setattr(embeddings, "embed_query", fake_embeddings.embed_query)
     clause_index._shared_index.cache_clear()

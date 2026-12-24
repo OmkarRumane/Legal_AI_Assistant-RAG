@@ -6,6 +6,7 @@ from datetime import datetime
 import pandas as pd
 import requests
 import streamlit as st
+from components.browser_store import active_playbook
 from components.report_markdown import md_escape
 
 API_URL = os.getenv("API_URL", "http://localhost:8000/api/v1")
@@ -34,6 +35,8 @@ def error_detail(response) -> str:
 
 def call_api(method: str, path: str, **kwargs):
     """API down -> shows an error, returns None."""
+    if key := st.session_state.get("groq_key", "").strip():
+        kwargs["headers"] = {"X-Groq-Api-Key": key}
     try:
         return requests.request(
             method, f"{API_URL}{path}", timeout=kwargs.pop("timeout", 60), **kwargs
@@ -81,8 +84,10 @@ def _wait_for_job(job: dict, title: str) -> bool:
     return True
 
 
-def _start_job(path: str, params: dict | None = None) -> dict | None:
-    response = call_api("POST", path, timeout=60, params=params)
+def _start_job(path: str, params: dict | None = None, body: dict | None = None) -> dict | None:
+    response = call_api(
+        "POST", path, timeout=60, params=params, **({"json": body} if body else {})
+    )
     if response is None:
         return None
     if response.status_code in (200, 202):
@@ -117,6 +122,7 @@ def run_review(document_id: str, retry_failed: bool = False) -> dict | None:
     job = _start_job(
         f"/analysis/documents/{document_id}/jobs",
         params={"retry_failed": True} if retry_failed else None,
+        body={"playbook": playbook} if (playbook := active_playbook()) else None,
     )
     if job is None or not _wait_for_job(job, "Reviewing the contract"):
         return None
@@ -271,9 +277,10 @@ def show_playbook(data: dict, only_gaps: bool = False) -> None:
 ERROR_HINTS = {
     "NotFoundError": "the Groq model in `LLM_MODEL` doesn't exist any more (Groq retires models "
     "regularly; see console.groq.com/docs/models)",
-    "AuthenticationError": "the `GROQ_API_KEY` in .env is invalid",
-    "PermissionDeniedError": "the `GROQ_API_KEY` in .env can't use this model",
-    "RateLimitError": "Groq's rate limit was hit; wait a minute and try again",
+    "AuthenticationError": "your Groq API key is invalid",
+    "PermissionDeniedError": "your Groq API key can't use this model",
+    "RateLimitError": "Groq's limit for your key was hit; if the daily limit is used up this takes "
+    "hours, after which Retry failed steps finishes the review",
     "APIConnectionError": "the API couldn't reach Groq; check the internet connection",
     "APITimeoutError": "Groq took too long to answer; try again",
 }

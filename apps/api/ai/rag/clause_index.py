@@ -52,6 +52,7 @@ class ClauseIndex:
             configuration={"hnsw": {"space": "cosine"}},
             embedding_function=None,
         )
+        self.client = client
         self.batch_size = client.get_max_batch_size()
         self.embed_passages = embed_passages
         self.embed_query = embed_query
@@ -89,6 +90,12 @@ class ClauseIndex:
         stale = sorted(set(stored["ids"]) - set(ids))
         if stale:
             self.collection.delete(ids=stale)
+
+    def delete(self, document_id: str) -> None:
+        """Remove this document's clauses, including those indexed with an earlier model."""
+        for collection in self.client.list_collections():
+            if collection.name.startswith(f"{COLLECTION}-"):
+                collection.delete(where={"document_id": document_id})
 
     def search(
         self, document_id: str, question: str, clauses: list[Clause], limit: int

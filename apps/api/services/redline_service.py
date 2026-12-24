@@ -141,6 +141,6 @@ class RedlineService:
             ) from exc
 
 
-@lru_cache(maxsize=1)
-def get_redline_service() -> RedlineService:
-    return RedlineService(RedlineDrafter(get_llm()))
+@lru_cache(maxsize=64)
+def get_redline_service(api_key: Optional[str] = None) -> RedlineService:
+    return RedlineService(RedlineDrafter(get_llm(api_key)))

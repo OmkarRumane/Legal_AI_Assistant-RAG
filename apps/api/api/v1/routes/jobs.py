@@ -17,5 +17,5 @@ def get_job(job_id: str, jobs: JobManager = Depends(get_job_manager)):
             status_code=404, detail="Job not found (it may have finished before an API restart)"
         )
     if job.status == "running":
-        return job.model_copy(update={"rate_limit_wait": math.ceil(cooldown_remaining())})
+        return job.model_copy(update={"rate_limit_wait": math.ceil(cooldown_remaining(job.bucket))})
     return job

@@ -1,5 +1,3 @@
-"""Runs the clause-by-clause agent pipeline on one uploaded document."""
-
 from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Callable, Optional
@@ -34,7 +32,6 @@ from apps.api.models.analysis import (
     RiskFindings,
 )
 
-# Shown to the user as each pipeline step finishes
 STEP_LABELS = {
     "extract_clauses": "Split the contract into clauses",
     "classify": "Identified contract type, parties and governing law",
@@ -76,11 +73,11 @@ class ContractReviewService:
         )
 
     def review_document(
-        self, document_id: str, progress: Optional[Callable[[str, float], None]] = None
+        self, document_id: str, progress: Optional[Callable[..., None]] = None
     ) -> ContractAnalysis:
-        """Raises DocumentNotFoundError if the document was never uploaded.
+        """Raises DocumentNotFoundError.
 
-        progress(step, fraction) is called as each pipeline step finishes."""
+        progress(step, fraction, failed): called per finished pipeline step."""
         document = load_document(document_id)
         total = len(STEP_LABELS)
         finished = 0
@@ -89,11 +86,15 @@ class ContractReviewService:
             {"text": document["text"], "errors": []}, stream_mode=["updates", "values"]
         ):
             if mode == "values":
-                state = chunk  # full state after each step; the last one is the result
+                state = chunk  # full state; last = result
             elif progress is not None:
-                for node in chunk:
+                for node, update in chunk.items():
                     finished += 1
-                    progress(STEP_LABELS.get(node, node), min(finished / total, 0.99))
+                    progress(
+                        STEP_LABELS.get(node, node),
+                        min(finished / total, 0.99),
+                        failed=bool((update or {}).get("errors")),
+                    )
         analysis = ContractAnalysis(
             document_id=document_id,
             filename=document.get("metadata", {}).get("filename"),
@@ -116,5 +117,4 @@ class ContractReviewService:
 
 @lru_cache(maxsize=1)
 def get_contract_review_service() -> ContractReviewService:
-    """Shared instance: builds the LLM client and graph once per process."""
     return ContractReviewService.default()

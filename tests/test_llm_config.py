@@ -38,6 +38,27 @@ def test_max_retries_defaults_to_settings_and_is_overridable():
     assert build(llm_max_retries=10)["max_retries"] == 10
 
 
+class FakeClock:
+    def __init__(self):
+        self.now = 1000.0
+        self.sleeps: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    fake = FakeClock()
+    monkeypatch.setattr(llm, "time", fake)
+    monkeypatch.setattr(llm, "_resume_at", 0.0)
+    return fake
+
+
 def rate_limit_error(retry_after: str | None = None) -> RateLimitError:
     headers = {"retry-after": retry_after} if retry_after else {}
     request = httpx.Request("POST", "https://api.groq.com/x")
@@ -78,8 +99,7 @@ def test_retry_delay_honors_the_api_retry_after_header():
 
 
 def test_retry_delay_falls_back_to_backoff_without_a_header(monkeypatch):
-    # no retry-after header: the Groq client's own retries already backed off once,
-    # so wait longer than a plain validation-error retry would.
+    # no retry-after: client already backed off -> wait longer than a validation retry
     monkeypatch.setattr(llm, "RETRY_DELAY_SECONDS", 2.0)
     assert llm._retry_delay(rate_limit_error()) > 2.0
     assert (
@@ -93,8 +113,6 @@ def test_retry_delay_is_short_for_a_non_transient_error():
 
 
 def test_invoke_with_retry_bounds_concurrency():
-    # Every call goes through the shared semaphore, so a slot is held only around the
-    # actual invoke() and released before/after a retry's wait.
     sem = threading.Semaphore(llm.settings.llm_max_concurrent_requests)
     with patch.object(llm, "_llm_semaphore", sem):
         runnable = MagicMock()
@@ -102,7 +120,7 @@ def test_invoke_with_retry_bounds_concurrency():
         assert llm.invoke_with_retry(runnable, "prompt") == "ok"
     assert (
         sem._value == llm.settings.llm_max_concurrent_requests
-    )  # fully released again
+    )
 
 
 def test_internal_server_error_is_treated_as_transient():
@@ -114,3 +132,47 @@ def test_internal_server_error_is_treated_as_transient():
     )
     runnable.invoke.side_effect = [err, "ok"]
     assert llm.invoke_with_retry(runnable, "prompt") == "ok"
+
+
+def test_rate_limited_call_keeps_waiting_until_it_succeeds(clock):
+    runnable = MagicMock()
+    runnable.invoke.side_effect = [rate_limit_error("20")] * 5 + ["ok"]
+    assert llm.invoke_with_retry(runnable, "prompt") == "ok"
+    assert sum(clock.sleeps) == 100
+
+
+def test_rate_limited_call_gives_up_after_the_wait_budget(clock, monkeypatch):
+    monkeypatch.setattr(llm.settings, "llm_rate_limit_wait_seconds", 50)
+    runnable = MagicMock()
+    runnable.invoke.side_effect = rate_limit_error("20")
+    with pytest.raises(RateLimitError):
+        llm.invoke_with_retry(runnable, "prompt")
+    assert sum(clock.sleeps) == 40
+
+
+def test_retry_after_longer_than_the_budget_fails_without_pausing_others(clock):
+    runnable = MagicMock()
+    runnable.invoke.side_effect = rate_limit_error("3600")
+    with pytest.raises(RateLimitError):
+        llm.invoke_with_retry(runnable, "prompt")
+    assert clock.sleeps == []
+    assert llm._resume_at == 0.0
+
+
+def test_a_rate_limit_pause_applies_to_other_calls(clock):
+    llm._start_cooldown(12)
+    runnable = MagicMock()
+    runnable.invoke.return_value = "ok"
+    assert llm.invoke_with_retry(runnable, "prompt") == "ok"
+    assert sum(clock.sleeps) == 12
+
+
+def test_stopping_ends_a_rate_limit_wait(clock, monkeypatch):
+    monkeypatch.setattr(llm, "_stopping", threading.Event())
+    llm._start_cooldown(600)
+    llm.stop_waiting()
+    runnable = MagicMock()
+    with pytest.raises(RuntimeError, match="shutting down"):
+        llm.invoke_with_retry(runnable, "prompt")
+    assert clock.sleeps == []
+    runnable.invoke.assert_not_called()

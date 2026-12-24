@@ -124,7 +124,7 @@ def test_collect_issues_selects_actionable_findings():
     assert by_clause["C1"][0].target == "Cap at 1x fees"
     assert (
         by_clause["C3"][0].target == "pay standard"
-    )  # no suggested change: aim for standard
+    )
     assert [i.source for i in missing] == [
         "Playbook: Fm (not addressed)",
         "Missing clause: Force Majeure (High)",
@@ -212,7 +212,7 @@ def test_plan_keeps_only_edits_anchored_in_the_clause():
     ]
     prompt = clause_llm.invoke.call_args.args[0]
     assert "Clause C1:" in prompt and "renews automatically" not in prompt
-    new_llm.invoke.assert_not_called()  # nothing missing
+    new_llm.invoke.assert_not_called()
 
 
 def test_plan_reports_failed_clause_and_limits_clauses(monkeypatch):
@@ -272,7 +272,9 @@ def test_progress_is_reported_per_clause_and_for_new_clauses():
     review = analysis(risks=[risk("C1", "High"), risk("C3", "Medium")], missing=missing)
     messages = []
 
-    drafter.plan(review, CLAUSES, "Unknown", messages.append)
+    drafter.plan(
+        review, CLAUSES, "Unknown", lambda message, failed=False: messages.append(message)
+    )
 
     assert RedlineDrafter.count_steps(review, CLAUSES) == 3
     assert messages == [

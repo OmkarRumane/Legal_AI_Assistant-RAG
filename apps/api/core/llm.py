@@ -1,18 +1,7 @@
-"""One shared chat-model client for the whole API process, plus a throttled, retrying
-way to call it.
+"""Shared chat-model client + throttled, retrying invoke.
 
-A full contract review fires many LLM calls at once: risk/obligation/compliance/missing-clauses/
-playbook all run in the same LangGraph superstep, and playbook/redline review further
-parallelize per rule or per clause. Left unchecked, that can burst well past Groq's
-per-minute rate limit even though no single call is doing anything wrong.
-
-Two things keep that in check:
-- get_llm() asks the Groq client itself to retry a rate-limited or transient (5xx/timeout)
-  request several times (llm_max_retries); the client already backs off between attempts
-  and honors the API's Retry-After header, so that work isn't reimplemented here.
-- invoke_with_retry() puts every call through a shared semaphore (llm_max_concurrent_requests)
-  so the pipeline's several parallel branches don't together exceed the rate limit in the
-  first place, and asks the model once more if a call still fails after that.
+Parallel LLM calls burst past Groq's per-minute rate limit -> shared semaphore + rate-limit pause.
+Backoff + Retry-After: Groq client's own retries (llm_max_retries), not reimplemented here.
 """
 
 import threading
@@ -26,16 +15,16 @@ from loguru import logger
 
 from apps.api.core.config import settings
 
-# Fallback wait before the one extra attempt in invoke_with_retry, when the failure wasn't a
-# rate-limit/transient API error with its own Retry-After to honor (e.g. the model returned
-# something that didn't validate) and a second try means asking the model again, not backing off.
 RETRY_DELAY_SECONDS = 2.0
 
-# Errors where the Groq client's own retries (see get_llm) have already been exhausted, so this
-# one extra attempt should back off (via Retry-After if given) rather than retry immediately.
-_RATE_LIMITED_ERRORS = (RateLimitError, APIConnectionError, InternalServerError)
+# Groq client's own retries already exhausted on these -> back off
+_TRANSIENT_ERRORS = (RateLimitError, APIConnectionError, InternalServerError)
 
 _llm_semaphore = threading.Semaphore(settings.llm_max_concurrent_requests)
+
+_cooldown_lock = threading.Lock()
+_resume_at = 0.0
+_stopping = threading.Event()
 
 
 @lru_cache(maxsize=1)
@@ -46,7 +35,7 @@ def get_llm() -> ChatGroq:
         )
     options = {}
     if settings.llm_reasoning_effort:
-        # GPT-OSS models take reasoning_effort (low/medium/high); they reject reasoning_format
+        # GPT-OSS models reject reasoning_format
         options["reasoning_effort"] = settings.llm_reasoning_effort
     return ChatGroq(
         model=settings.llm_model,
@@ -59,18 +48,16 @@ def get_llm() -> ChatGroq:
 
 
 def structured_output(llm: Any, schema: type) -> Any:
-    """A runnable whose .invoke(prompt) returns a validated instance of `schema`.
+    """Strict JSON-schema output, not forced tool calls.
 
-    Uses Groq's strict JSON-schema structured outputs (constrained decoding) instead of
-    forced tool calls: GPT-OSS models intermittently reject forced tool calls with
-    400 tool_use_failed. Models the LLM fills in should subclass models.common.LLMOutput.
+    GPT-OSS models intermittently reject forced tool calls: 400 tool_use_failed.
+    `schema` should subclass models.common.LLMOutput.
     """
     return llm.with_structured_output(schema, method="json_schema", strict=True)
 
 
 def _retry_delay(exc: Exception) -> float:
-    """How long to wait before the one extra attempt in invoke_with_retry."""
-    if isinstance(exc, _RATE_LIMITED_ERRORS):
+    if isinstance(exc, _TRANSIENT_ERRORS):
         response = getattr(exc, "response", None)
         retry_after = (
             response.headers.get("retry-after") if response is not None else None
@@ -82,26 +69,60 @@ def _retry_delay(exc: Exception) -> float:
                 pass
         return (
             RETRY_DELAY_SECONDS * 4
-        )  # the client's own retries already backed off; wait longer
+        )  # client retries already backed off
     return RETRY_DELAY_SECONDS
 
 
-def invoke_with_retry(runnable: Any, prompt: str) -> Any:
-    """Call `runnable.invoke(prompt)` through the shared concurrency limit, retrying once.
+def _start_cooldown(delay: float) -> None:
+    global _resume_at
+    with _cooldown_lock:
+        _resume_at = max(_resume_at, time.monotonic() + delay)
 
-    Every LLM call in the pipeline should go through this (not `.invoke()` directly) so the
-    semaphore actually bounds how many requests are in flight. The one retry covers both a
-    rate limit/transient error that outlasted the Groq client's own retries, and the model
-    simply returning something that didn't validate against its schema.
+
+def stop_waiting() -> None:
+    """Fail rate-limit waits so the API can shut down."""
+    _stopping.set()
+
+
+def resume_waiting() -> None:
+    _stopping.clear()
+
+
+def _wait_for_cooldown() -> None:
+    while (remaining := _resume_at - time.monotonic()) > 0:
+        if _stopping.is_set():
+            raise RuntimeError("The API is shutting down")
+        time.sleep(min(remaining, 1.0))
+
+
+def invoke_with_retry(runnable: Any, prompt: str) -> Any:
+    """Pipeline LLM calls use this, not `.invoke()`: shared semaphore + rate-limit pause.
+
+    Raises RateLimitError once next wait would pass llm_rate_limit_wait_seconds.
+    Other failures retried once.
     """
-    with _llm_semaphore:
-        try:
-            return runnable.invoke(prompt)
-        except Exception as exc:
-            delay = _retry_delay(exc)
-            logger.warning(
-                f"LLM call failed ({type(exc).__name__}); retrying in {delay:.1f}s"
-            )
-    time.sleep(delay)
-    with _llm_semaphore:
-        return runnable.invoke(prompt)
+    deadline = None
+    retried = False
+    while True:
+        with _llm_semaphore:
+            _wait_for_cooldown()
+            try:
+                return runnable.invoke(prompt)
+            except RateLimitError as exc:
+                delay = max(_retry_delay(exc), RETRY_DELAY_SECONDS)
+                now = time.monotonic()
+                deadline = deadline or now + settings.llm_rate_limit_wait_seconds
+                if now + delay > deadline:
+                    raise
+                _start_cooldown(delay)
+                logger.warning(f"Rate limited; retrying in {delay:.1f}s")
+                continue
+            except Exception as exc:
+                if retried:
+                    raise
+                retried = True
+                delay = _retry_delay(exc)
+                logger.warning(
+                    f"LLM call failed ({type(exc).__name__}); retrying in {delay:.1f}s"
+                )
+        time.sleep(delay)

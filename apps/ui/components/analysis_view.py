@@ -1,5 +1,3 @@
-"""Streamlit rendering for a ContractAnalysis API response, shared by the Analyze and Reports pages."""
-
 import json
 import os
 import time
@@ -35,7 +33,7 @@ def _detail(response) -> str:
 
 
 def _call(method: str, path: str, **kwargs):
-    """requests call that shows a clear error (and returns None) if the API is down."""
+    """API down -> shows an error, returns None."""
     try:
         return requests.request(
             method, f"{API_URL}{path}", timeout=kwargs.pop("timeout", 60), **kwargs
@@ -46,7 +44,6 @@ def _call(method: str, path: str, **kwargs):
 
 
 def _wait_for_job(job: dict, title: str) -> bool:
-    """Poll a background job, showing a progress bar and the steps finished so far."""
     bar = st.progress(0.0, text=title)
     checklist = st.empty()
     waited = 0.0
@@ -65,7 +62,13 @@ def _wait_for_job(job: dict, title: str) -> bool:
         job = response.json()
         bar.progress(min(float(job["progress"]), 1.0), text=f"{title}: {md_escape(job['step'])}")
         if job["steps_done"]:
-            checklist.markdown("\n".join(f"- ✓ {md_escape(s)}" for s in job["steps_done"]))
+            failed = job.get("steps_failed") or []
+            checklist.markdown(
+                "\n".join(
+                    f"- ⚠️ {md_escape(s)} (had errors)" if i in failed else f"- ✓ {md_escape(s)}"
+                    for i, s in enumerate(job["steps_done"])
+                )
+            )
     if job["status"] == "failed":
         st.error(f"{title} failed: {md_escape(job.get('error') or 'unknown error')}")
         return False
@@ -87,8 +90,7 @@ def _start_job(path: str, params: dict | None = None) -> dict | None:
 
 
 def run_review(document_id: str) -> dict | None:
-    """Run the review as a background job with live progress; store the result in session
-    state so other pages can reuse it."""
+    """Stores the result in session state for other pages."""
     job = _start_job(f"/analysis/documents/{document_id}/jobs")
     if job is None or not _wait_for_job(job, "Reviewing the contract"):
         return None
@@ -100,13 +102,11 @@ def run_review(document_id: str) -> dict | None:
         return None
     data = response.json()
     st.session_state["last_analysis"] = data
-    st.session_state.pop("redline", None)  # any earlier redline belongs to the old review
+    st.session_state.pop("redline", None)  # earlier redline belongs to the old review
     return data
 
 
 def create_redline(document_id: str, review_generated_at: str) -> tuple[bytes, dict] | None:
-    """Draft the redlined Word file for the review on screen, as a background job.
-    Returns (docx bytes, stats) or None."""
     job = _start_job(
         f"/redlines/documents/{document_id}/jobs",
         params={"review_generated_at": review_generated_at},
@@ -155,7 +155,7 @@ def ask_question(document_id: str, question: str) -> dict | None:
             "POST",
             f"/analysis/documents/{document_id}/questions",
             json={"question": question},
-            timeout=300,
+            timeout=1500,
         )
     if response is None:
         return None
@@ -180,11 +180,13 @@ def show_answer(answer: dict) -> None:
             )
 
 
-def show_table(title: str, rows: list[dict], columns: list[str]) -> None:
+def show_table(title: str, rows: list[dict], columns: list[str], incomplete: bool = False) -> None:
     st.markdown(f"#### {title} ({len(rows)})")
     if rows:
         frame = pd.DataFrame(rows)
         st.dataframe(frame[[c for c in columns if c in frame]], width="stretch", hide_index=True)
+    elif incomplete:
+        st.write("None found, but some steps failed, so this may be incomplete.")
     else:
         st.write("None found.")
 
@@ -266,7 +268,8 @@ def _nothing_analysed(data: dict) -> bool:
     )
 
 
-def show_analysis(data: dict) -> None:
+def show_review_status(data: dict) -> bool:
+    """False = no results to show."""
     name = md_escape(data.get("filename") or "the document")
     errors = data.get("errors") or []
     if _nothing_analysed(data):
@@ -277,38 +280,49 @@ def show_analysis(data: dict) -> None:
         with st.expander("Error details"):
             for error in errors:
                 st.write(f"- {md_escape(error)}")
-        return
+        return False
     if errors:
         st.warning(
             f"Reviewed {data['clause_count']} clauses of {name}, but {len(errors)} step(s) "
             f"failed, so results may be incomplete. {_diagnose(errors)}"
         )
+        for error in errors:
+            st.warning(md_escape(error))
     else:
         st.success(f"Reviewed {data['clause_count']} clauses of {name}.")
+    return True
+
+
+def show_analysis(data: dict) -> None:
+    if not show_review_status(data):
+        return
+    incomplete = bool(data.get("errors"))
     show_profile_and_summary(data)
     show_playbook(data)
     show_table(
         "⚠️ Risks",
         data["risks"],
         ["clause_id", "risk_level", "risk_type", "excerpt", "explanation", "recommendation"],
+        incomplete,
     )
     show_table(
         "🧩 Missing clauses",
         data.get("missing_clauses", []),
         ["clause_name", "importance", "why_it_matters", "suggested_wording"],
+        incomplete,
     )
     show_table(
         "📜 Compliance",
         data["compliance"],
         ["clause_id", "severity", "regulation", "issue", "recommendation", "excerpt"],
+        incomplete,
     )
     show_table(
         "📅 Obligations",
         data["obligations"],
         ["clause_id", "obligated_party", "obligation", "deadline", "penalty", "excerpt"],
+        incomplete,
     )
     if data.get("rejected"):
         with st.expander(f"🚫 {len(data['rejected'])} findings removed by the verifier"):
             st.dataframe(pd.DataFrame(data["rejected"]), width="stretch", hide_index=True)
-    for error in data.get("errors", []):
-        st.warning(md_escape(error))

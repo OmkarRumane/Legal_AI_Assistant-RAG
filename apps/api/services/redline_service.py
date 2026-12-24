@@ -1,5 +1,3 @@
-"""Build a redlined Word file (tracked changes + comments) from a document's latest review."""
-
 import io
 from datetime import datetime
 from functools import lru_cache
@@ -35,9 +33,7 @@ ADDITIONS_TITLE = "Proposed additional clauses"
 
 
 class ReviewChangedError(Exception):
-    """The saved review is not the one the user asked to redline."""
-
-    user_facing = True  # message is ours: safe to show on a failed job
+    user_facing = True  # our message: safe to show on a failed job
 
 
 class RedlineService:
@@ -56,13 +52,13 @@ class RedlineService:
     def build(
         self,
         document_id: str,
-        progress: Optional[Callable[[str, float], None]] = None,
+        progress: Optional[Callable[..., None]] = None,
         expected_review_at: Optional[datetime] = None,
     ) -> tuple[bytes, str, RedlineStats]:
-        """Return (docx bytes, download file name, stats), and save them for later download.
+        """Saves the redline for later download.
 
-        Raises DocumentNotFoundError (unknown document) or AnalysisNotFoundError (not reviewed).
-        progress(step, fraction) is called as clauses are drafted."""
+        Raises DocumentNotFoundError (unknown document), AnalysisNotFoundError (not reviewed).
+        progress(step, fraction): called as clauses are drafted."""
         analysis = self.load_review(document_id)
         if expected_review_at is not None and analysis.generated_at != expected_review_at:
             raise ReviewChangedError(
@@ -75,17 +71,17 @@ class RedlineService:
         total = max(self.drafter.count_steps(analysis, clauses), 1) + 1  # +1: writing the file
         done = 0
 
-        def step(message: str) -> None:
+        def step(message: str, failed: bool = False) -> None:
             nonlocal done
             done += 1
             if progress:
-                progress(message, min(done / total, 0.99))
+                progress(message, min(done / total, 0.99), failed=failed)
 
         plan = self.drafter.plan(analysis, clauses, profile_to_text(analysis.profile), step)
 
         upload = find_upload(document_id)
         if upload and upload.lower().endswith(".docx"):
-            doc = Document(upload)  # redline the user's own file, keeping its formatting
+            doc = Document(upload)  # user's own file: keeps formatting
         else:
             doc = build_document_from_sections([(c.heading, c.text) for c in clauses])
 
@@ -129,7 +125,7 @@ class RedlineService:
 
     @staticmethod
     def latest(document_id: str) -> tuple[bytes, RedlineDownload]:
-        """The last redline built for this document. Raises RedlineNotFoundError."""
+        """Raises RedlineNotFoundError."""
         content, info = load_redline(document_id)
         try:
             return content, RedlineDownload.model_validate(info)

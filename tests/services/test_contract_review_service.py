@@ -35,7 +35,7 @@ def test_review_document_maps_pipeline_state(sample_contract):
         patch.object(crs, "save_analysis") as save_analysis,
     ):
         result = crs.ContractReviewService(pipeline).review_document(
-            doc_id, lambda step, fraction: steps.append((step, round(fraction, 2)))
+            doc_id, lambda step, fraction, failed=False: steps.append((step, round(fraction, 2)))
         )
 
     saved_id, saved_json = save_analysis.call_args.args

@@ -1,3 +1,4 @@
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
@@ -6,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
+from apps.api.api.v1.routes import jobs as job_routes
 from apps.api.api.v1.routes import queries, redlines
 from apps.api.db import metadata_store
 from apps.api.db.metadata_store import save_analysis, save_document
@@ -167,3 +169,17 @@ def test_redline_refused_while_a_review_is_running(env):
 def test_unknown_job_is_404(env):
     client, *_ = env
     assert client.get("/api/v1/jobs/nope").status_code == 404
+
+
+def test_running_job_reports_the_rate_limit_wait(env, monkeypatch):
+    client, jobs, _, _ = env
+    monkeypatch.setattr(job_routes, "cooldown_remaining", lambda: 41.2)
+    release = threading.Event()
+    job = jobs.submit("review", str(uuid.uuid4()), lambda progress: release.wait(5))
+    try:
+        while jobs.get(job.job_id).status != "running":
+            time.sleep(0.01)
+        assert client.get(f"/api/v1/jobs/{job.job_id}").json()["rate_limit_wait"] == 42
+    finally:
+        release.set()
+    assert poll(client, job.job_id)["rate_limit_wait"] == 0

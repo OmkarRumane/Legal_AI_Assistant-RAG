@@ -1,5 +1,11 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
+from pydantic import BaseModel
+
+from apps.api.api.v1.deps import groq_key
+from apps.api.core.llm import key_bucket, resolve_key
 
 from apps.api.db.metadata_store import (
     AnalysisNotFoundError,
@@ -7,11 +13,13 @@ from apps.api.db.metadata_store import (
     load_analysis,
     load_document,
 )
-from apps.api.db.playbook_store import load_playbook, playbook_key
+from apps.api.db.playbook_store import load_default_playbook, playbook_key
+from apps.api.models.playbook import Playbook
 from apps.api.models.analysis import ContractAnalysis
 from apps.api.models.question import ContractAnswer, QuestionRequest
 from apps.api.services.contract_review_service import (
     ContractReviewService,
+    ReviewFailedError,
     get_contract_review_service,
 )
 from apps.api.services.jobs import Job, JobManager, get_job_manager
@@ -20,9 +28,13 @@ from apps.api.services.question_service import QuestionService, get_question_ser
 router = APIRouter(prefix="/analysis", tags=["Analysis"])
 
 
-def contract_review_service() -> ContractReviewService:
+class ReviewOptions(BaseModel):
+    playbook: Optional[Playbook] = None
+
+
+def contract_review_service(api_key: Optional[str] = Depends(groq_key)) -> ContractReviewService:
     try:
-        return get_contract_review_service()
+        return get_contract_review_service(api_key)
     except RuntimeError as exc:  # e.g. GROQ_API_KEY missing
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -35,6 +47,8 @@ def review_document(
     """Clause-by-clause review of one uploaded document by the agent pipeline."""
     try:
         return service.review_document(document_id)
+    except ReviewFailedError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     except DocumentNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -43,6 +57,8 @@ def review_document(
 def start_review_job(
     document_id: str,
     retry_failed: bool = False,
+    options: Optional[ReviewOptions] = None,
+    api_key: Optional[str] = Depends(groq_key),
     service: ContractReviewService = Depends(contract_review_service),
     jobs: JobManager = Depends(get_job_manager),
 ):
@@ -54,16 +70,18 @@ def start_review_job(
         load_document(document_id)  # fail fast with 404 instead of inside the job
     except DocumentNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    # a running review is reused only if the playbook hasn't changed since it started
-    playbook, _ = load_playbook()
-    key = f"{playbook_key(playbook)}:{retry_failed}"
+    custom = options.playbook if options else None
+    extras: dict = {"retry_failed": True} if retry_failed else {}
+    if custom:
+        extras["playbook"] = custom
+    # a running review is reused only for the same key, playbook and mode
+    bucket = key_bucket(resolve_key(api_key))
     return jobs.submit(
         "review",
         document_id,
-        lambda progress: service.review_document(
-            document_id, progress, **({"retry_failed": True} if retry_failed else {})
-        ),
-        key=key,
+        lambda progress: service.review_document(document_id, progress, **extras),
+        key=f"{bucket}:{playbook_key(custom or load_default_playbook())}:{retry_failed}",
+        bucket=bucket,
     )
 
 
@@ -80,9 +98,9 @@ def get_latest_review(document_id: str):
         ) from exc
 
 
-def question_service() -> QuestionService:
+def question_service(api_key: Optional[str] = Depends(groq_key)) -> QuestionService:
     try:
-        return get_question_service()
+        return get_question_service(api_key)
     except RuntimeError as exc:  # e.g. GROQ_API_KEY missing
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

@@ -40,7 +40,7 @@ def test_validation_unknown_document_and_missing_key(monkeypatch):
 
     app.dependency_overrides.clear()
 
-    def no_key():
+    def no_key(api_key=None):
         raise RuntimeError("GROQ_API_KEY is not set.")
 
     monkeypatch.setattr(queries, "get_question_service", no_key)

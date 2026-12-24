@@ -35,6 +35,6 @@ class QuestionService:
         return self.answerer.answer(document_id, question, clauses, profile)
 
 
-@lru_cache(maxsize=1)
-def get_question_service() -> QuestionService:
-    return QuestionService(QuestionAnswerer(get_llm(), get_clause_index()))
+@lru_cache(maxsize=64)
+def get_question_service(api_key: str | None = None) -> QuestionService:
+    return QuestionService(QuestionAnswerer(get_llm(api_key), get_clause_index()))

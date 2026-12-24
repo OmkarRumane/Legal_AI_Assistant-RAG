@@ -74,3 +74,13 @@ def test_large_documents_are_upserted_in_batches(index):
     index.batch_size = 2
     index.index("doc", CLAUSES)
     assert len(index.collection.get(where={"document_id": "doc"})["ids"]) == 3
+
+
+def test_delete_removes_only_that_document(index):
+    index.index("doc", CLAUSES)
+    index.index("other", CLAUSES)
+
+    index.delete("doc")
+
+    assert index.collection.get(where={"document_id": "doc"})["ids"] == []
+    assert index.collection.get(where={"document_id": "other"})["ids"]

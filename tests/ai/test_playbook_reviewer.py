@@ -100,7 +100,7 @@ def make_llm(mapping: RuleClauseMap, assessments: dict[str, object]):
 
 
 def reviewer(llm) -> PlaybookReviewer:
-    return PlaybookReviewer(llm, playbook_loader=lambda: (rules(), True))
+    return PlaybookReviewer(llm, playbook_loader=lambda: rules())
 
 
 def test_rules_are_assessed_against_mapped_clauses():

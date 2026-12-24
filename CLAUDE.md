@@ -39,8 +39,9 @@ POST /analysis/documents/{id} → (same work, blocking) ContractReviewService �
 POST /redlines/documents/{id}/jobs → background job; then GET /redlines/documents/{id} downloads the .docx
 POST /redlines/documents/{id} → (blocking) RedlineService: latest saved review → RedlineDrafter (LLM edits per clause,
                        anchored + verified) → utils/docx_redline (tracked changes + comments) → .docx
-GET/PUT/DELETE /playbook → view, save or delete the playbook in use (standard + fallback positions)
-PUT /playbook/active → switch to another saved playbook or the default
+GET /playbook → the built-in default; POST /playbook/validate → check a user's own (nothing stored).
+                       Users' playbooks live in their browser and are sent with the review job
+DELETE /documents/{id} → remove the upload and everything made from it, including indexed clauses
 POST /analysis/documents/{id}/questions → QuestionService → QuestionAnswerer: retrieve this document's closest
                        clauses (long contracts) → answer with citations → verify quotes → status answered/not_in_contract/unverified
 ```
@@ -55,15 +56,17 @@ POST /analysis/documents/{id}/questions → QuestionService → QuestionAnswerer
 | `apps/api/ai/checklists.py` | Picks a checklist from `apps/api/checklists/checklists.json` by contract type for the missing-clause step |
 | `apps/api/ai/prompts/` | Prompt templates, one module per agent |
 | `apps/api/models/` | Pydantic models for API input and output |
-| `apps/api/db/` | `metadata_store.py` (document text, latest review, latest redline, original upload by id), `playbook_store.py` |
-| `apps/api/playbooks/` | Built-in default playbook (JSON). Saved playbooks live in `data/playbooks/` (a legacy `data/playbook.json` is still read) |
+| `apps/api/db/` | `metadata_store.py` (document text, latest review, latest redline, original upload by id), `playbook_store.py` (default playbook only) |
+| `apps/api/playbooks/` | Built-in default playbook (JSON) |
 | `apps/api/utils/docx_redline.py` | Writes Word tracked changes (`w:ins`/`w:del`) and comments; `text_utils.find_span` locates quotes |
-| `apps/api/core/llm.py` | Shared `get_llm()` client. Use it instead of building `ChatGroq` per request |
+| `apps/api/core/llm.py` | `get_llm(api_key)`: one cached client per Groq key, with its own rate-limit pause. Use it instead of building `ChatGroq` per request |
+| `apps/ui/views/` | The pages, registered in `app.py`. Not named `pages/`: Streamlit would then run a page file without `app.py` |
 | `apps/ui/components/` | Shared Streamlit views; `report_markdown.py` has `md_escape` for any model/contract text shown as Markdown |
 | `tests/` | pytest. Mirrors `apps/api` (`tests/services`, `tests/ai`, …); `tests/ui` uses Streamlit `AppTest` |
 
 ## Rules
 - **Never read, print or commit `.env`.** Secrets come from `.env` (template: `.env.example`).
+- **Never log or store a user's Groq key.** It arrives in the `X-Groq-Api-Key` header.
 - **Never commit runtime data:** `data/uploads/`, `data/processed/`, `data/vector_db/`, `data/playbooks/`, `data/playbook.json`.
 - **Mock LLM calls in tests.** Tests must run offline and must not need a Groq key.
 - **New agent = agent + prompt + schema + test + wiring.** Use the `new-legal-agent` skill.
@@ -86,9 +89,10 @@ The main session plans and decides. Delegate to sub-agents in `.claude/agents/`:
 Done: clause-by-clause review (risks, obligations, compliance, missing clauses, playbook,
 Indian-law checks, executive summary) with a citation verifier; contract Q&A with verified
 citations; redlined Word file; background jobs with live progress and rate-limit waits in the UI;
-retry of failed steps; checklists by contract type; several named playbooks; OCR for scanned PDFs.
-1. **No authentication.** Anyone who can reach the API can read uploads and edit the playbook. Add auth
-   before any deployment beyond localhost.
+retry of failed steps; checklists by contract type; several named playbooks; OCR for scanned PDFs;
+public mode (`PUBLIC_MODE=true`: own Groq key required, uploads expire, API docs off).
+1. **No accounts.** A document is protected only by its unguessable id. When hosting, expose only the
+   Streamlit UI, keep the API on localhost, and add HTTPS. No per-visitor request limit yet.
 2. Jobs are in-process and in-memory: fine for one local API process. A multi-worker
    deployment needs a shared queue (e.g. Redis + RQ/Celery).
 3. Groq's free tier is often too small for a full review (8000 tokens a minute, 100 requests a day).

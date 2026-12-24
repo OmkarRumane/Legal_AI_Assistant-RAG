@@ -43,7 +43,7 @@ In the UI:
 1. **Upload** a contract.
 2. **Analyze**: click *Review whole contract* and watch each step complete. Ask questions below.
 3. **Reports**: download the report, or click *Create redlined Word file*.
-4. **Playbook**: edit your standard positions. They apply to the next review.
+4. **Playbook**: edit your standard positions. They are saved in your browser and apply to your next review.
 
 ## How it works
 
@@ -87,18 +87,26 @@ to use another FastEmbed model.
 | `POST /api/v1/analysis/documents/{id}/questions` | Ask a question; answer with verified citations |
 | `POST /api/v1/redlines/documents/{id}/jobs` | Start drafting the redline (needs a review) |
 | `GET  /api/v1/redlines/documents/{id}` | Download the latest redlined `.docx` |
-| `GET / PUT / DELETE /api/v1/playbook` | View, save or reset your playbook |
+| `GET /api/v1/playbook`, `POST /api/v1/playbook/validate` | The default playbook; check your own |
+| `DELETE /api/v1/documents/{id}` | Delete a contract and its results |
 
 `POST /api/v1/analysis/documents/{id}` and `POST /api/v1/redlines/documents/{id}` do the same
 work as the job endpoints in a single blocking request. Interactive docs are at `/docs`.
+
+## Sharing it with others
+
+Set `PUBLIC_MODE=true` in `.env`: each visitor then enters their own Groq key in the sidebar (the
+server's key is never used), uploads are deleted after `RETENTION_HOURS` (default 24) and the API
+docs are off. Expose only the Streamlit UI (set `server.address` in `.streamlit/config.toml` behind
+an HTTPS proxy) and keep the API on localhost.
 
 ## Playbook
 
 A default customer-side, Indian-law playbook ships in
 `apps/api/playbooks/default_playbook.json`. It has 12 rules: liability cap, indemnity,
 termination, payment, governing law, confidentiality, IP, data protection, renewal,
-non-compete, assignment and force majeure. Edit it on the **Playbook** page. Your version is
-saved to `data/playbook.json`.
+non-compete, assignment and force majeure. Edit it on the **Playbook** page. Your playbooks are saved in your own browser and sent with each
+review; the server keeps none. Download a copy to move them to another browser.
 
 ## Project layout
 
@@ -132,8 +140,7 @@ hooks block committing secrets and auto-format Python.
 
 ## Limitations
 
-- **No login yet.** Anyone who can reach the API can read uploads and change the playbook.
-  Run it locally, or add authentication before deploying.
+- **No accounts.** A contract is protected only by its unguessable document ID.
 - Jobs run in the API process and live in memory. Use a single worker, or add a shared queue
   (e.g. Redis) for multi-worker deployments.
 - Scanned PDFs are read with OCR if Tesseract is installed (found on PATH or through

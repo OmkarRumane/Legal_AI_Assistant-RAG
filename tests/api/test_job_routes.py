@@ -173,7 +173,7 @@ def test_unknown_job_is_404(env):
 
 def test_running_job_reports_the_rate_limit_wait(env, monkeypatch):
     client, jobs, _, _ = env
-    monkeypatch.setattr(job_routes, "cooldown_remaining", lambda: 41.2)
+    monkeypatch.setattr(job_routes, "cooldown_remaining", lambda bucket: 41.2)
     release = threading.Event()
     job = jobs.submit("review", str(uuid.uuid4()), lambda progress: release.wait(5))
     try:
@@ -183,3 +183,22 @@ def test_running_job_reports_the_rate_limit_wait(env, monkeypatch):
     finally:
         release.set()
     assert poll(client, job.job_id)["rate_limit_wait"] == 0
+
+
+def test_public_mode_limits_jobs_per_key(monkeypatch):
+    import threading
+
+    import pytest
+
+    from apps.api.services import jobs as job_module
+
+    monkeypatch.setattr(job_module.settings, "public_mode", True)
+    manager = job_module.JobManager()
+    release = threading.Event()
+    for doc in ("a", "b"):
+        manager.submit("review", doc, lambda progress: release.wait(5), bucket="mine")
+    with pytest.raises(job_module.TooManyJobsError):
+        manager.submit("review", "c", lambda progress: None, bucket="mine")
+    manager.submit("review", "c", lambda progress: None, bucket="other")
+    release.set()
+    manager.shutdown()

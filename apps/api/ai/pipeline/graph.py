@@ -36,6 +36,7 @@ from apps.api.models.analysis import (
     MissingClause,
     RejectedFinding,
 )
+from apps.api.models.playbook import Playbook
 
 
 class Reviewer(Protocol):
@@ -48,6 +49,8 @@ class PipelineState(TypedDict, total=False):
     text: str
     previous: Optional[ContractAnalysis]
     reuse_playbook: bool
+    custom_playbook: Optional[Playbook]
+    playbook_key: Optional[str]
     clauses: list[Clause]
     profile: Optional[ContractProfile]
     risks: list[Any]
@@ -166,7 +169,16 @@ def build_pipeline(
             state.get("profile"),
             profile_to_text(state.get("profile")),
             **({"done": done} if done else {}),
+            **({"playbook": state["custom_playbook"]} if state.get("custom_playbook") else {}),
         )
+        earlier = state.get("previous")
+        if errors and not findings and earlier and earlier.playbook:
+            return {
+                "playbook_name": earlier.playbook_name,
+                "playbook": earlier.playbook,
+                "playbook_key": earlier.playbook_key,
+                "errors": errors,
+            }
         return {
             "playbook_name": name,
             "playbook": findings,

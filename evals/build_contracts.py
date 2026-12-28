@@ -18,8 +18,9 @@ def build(output: Path = OUTPUT) -> list[Path]:
         document = Document()
         for line in source.read_text(encoding="utf-8").splitlines():
             document.add_paragraph(line)
-        built.append(output / f"{source.stem}.docx")
-        document.save(built[-1])
+        path = output / f"{source.stem}.docx"
+        document.save(path)
+        built.append(path)
     return built
 
 

@@ -18,6 +18,7 @@ from pathlib import Path
 
 DEFAULT_KEY = Path(__file__).with_name("services_agreement.json")
 KEY_DIR = Path(__file__).with_name("keys")
+REVIEW_DIR = Path(__file__).parents[1] / "data" / "processed"
 CATEGORIES = ("risks", "compliance", "missing_clauses", "playbook")
 
 
@@ -105,10 +106,10 @@ def latest_reviews(folder: Path, names: set) -> dict:
     for path in folder.glob("*.analysis.json"):
         analysis = _load(path)
         name = analysis.get("filename")
-        if name in names and (
-            name not in latest
-            or analysis["generated_at"] > latest[name]["generated_at"]
-        ):
+        if name not in names:
+            continue
+        current = latest.get(name)
+        if current is None or analysis["generated_at"] > current["generated_at"]:
             latest[name] = analysis
     return latest
 
@@ -150,7 +151,7 @@ def main() -> None:
     )
     parser.add_argument("analysis", type=Path, nargs="?")
     parser.add_argument("--key", type=Path, default=DEFAULT_KEY)
-    parser.add_argument("--all", type=Path, nargs="?", const=Path("data/processed"))
+    parser.add_argument("--all", type=Path, nargs="?", const=REVIEW_DIR)
     args = parser.parse_args()
     sys.stdout.reconfigure(errors="replace")
     if args.all is None:
@@ -166,8 +167,9 @@ def main() -> None:
         if name not in reviews:
             print("no saved review")
             continue
-        results.append(score(reviews[name], key))
-        _print_result(results[-1])
+        result = score(reviews[name], key)
+        results.append(result)
+        _print_result(result)
     print(f"\n== total over {len(results)} of {len(keys)} contracts")
     for category, part in totals(results).items():
         print(

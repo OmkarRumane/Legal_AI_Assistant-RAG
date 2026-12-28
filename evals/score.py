@@ -1,10 +1,8 @@
-"""Score saved reviews against answer keys.
-
+"""
     uv run python -m evals.score <analysis.json> [--key evals/keys/<name>.json]
     uv run python -m evals.score --all [data/processed]
 
---all matches each saved review to the key for its file name, keeps the newest review of each
-contract and totals the results.
+--all: per contract, newest review by generated_at, matched to key by file name; totals printed.
 
 Risks match on the quoted sentence, so clause numbering does not matter. Findings that match
 nothing in the key are listed for a person to check; they are not counted as wrong.
@@ -34,7 +32,7 @@ def _same_sentence(excerpt: str, quote: str) -> bool:
 
 
 def _ran(analysis: dict, category: str, step: str) -> bool:
-    """Whether the step finished: the result is there and no part of it reported a failure."""
+    """Empty counts as ran; any `step:` error marks it failed."""
     if category not in analysis:
         return False
     return not any(e.startswith(f"{step}:") for e in analysis.get("errors", []))
@@ -42,7 +40,7 @@ def _ran(analysis: dict, category: str, step: str) -> bool:
 
 def score(analysis: dict, key: dict) -> dict:
     """Per category: found (of total), the expected items missed, and unmatched findings.
-    A category whose step failed, wholly or partly, is left out."""
+    Category omitted when its step failed, wholly or partly."""
     result = {}
     if _ran(analysis, "risks", "risk"):
         risks = analysis["risks"]
@@ -95,13 +93,13 @@ def _part(missed: list, total: int, unmatched: list) -> dict:
 
 
 def load_keys() -> dict:
-    """Answer keys by the file name of the contract each one describes."""
+    """Keyed by `contract` field (file name)."""
     keys = [_load(path) for path in [DEFAULT_KEY, *sorted(KEY_DIR.glob("*.json"))]]
     return {key["contract"]: key for key in keys}
 
 
 def latest_reviews(folder: Path, names: set) -> dict:
-    """The newest saved review in the folder for each of the named contracts."""
+    """Keyed by `filename`, newest by `generated_at`; names with no review absent."""
     latest: dict = {}
     for path in folder.glob("*.analysis.json"):
         analysis = _load(path)
@@ -115,7 +113,7 @@ def latest_reviews(folder: Path, names: set) -> dict:
 
 
 def totals(results: list) -> dict:
-    """found, total and unmatched count per category over several scored reviews."""
+    """`unmatched` is a count here, unlike `_part`."""
     summed = {}
     for category in CATEGORIES:
         parts = [r[category] for r in results if category in r]

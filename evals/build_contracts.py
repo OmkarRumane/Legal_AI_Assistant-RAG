@@ -1,5 +1,4 @@
-"""Turn the text contracts into Word files that can be uploaded.
-
+"""
 uv run python -m evals.build_contracts
 """
 

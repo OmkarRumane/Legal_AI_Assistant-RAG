@@ -1,3 +1,5 @@
+import pytest
+
 from apps.api.utils.text_utils import find_span
 
 
@@ -22,3 +24,10 @@ def test_characters_that_lowercase_to_two_keep_indexes_right():
     text = "İstanbul courts shall decide."
     start, end = find_span(text, "courts shall")
     assert text[start:end] == "courts shall"
+
+
+@pytest.mark.parametrize("dash", list("\u2010\u2011\u2012\u2013\u2014\u2015\u2212"))
+def test_dash_variants_match_a_plain_hyphen(dash):
+    text = "Written notice of non-renewal is required."
+    start, end = find_span(text, f"notice of non{dash}renewal")
+    assert text[start:end] == "notice of non-renewal"

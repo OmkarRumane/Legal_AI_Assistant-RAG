@@ -12,16 +12,16 @@ import re
 from typing import Any
 
 from apps.api.models.analysis import Clause, RejectedFinding
+from apps.api.utils.text_utils import QUOTE_DASH_TABLE
 
 MIN_EXCERPT_CHARS = 20
 MIN_EXCERPT_WORDS = 3
 
-_TRANSLATE = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'", "–": "-", "—": "-", " ": " "})
 _ELLIPSIS = re.compile(r"\.{3,}|…")
 
 
 def _normalize(text: str) -> str:
-    text = text.translate(_TRANSLATE)
+    text = text.translate(QUOTE_DASH_TABLE)
     text = re.sub(r"(\w)-\s*\n\s*(\w)", r"\1\2", text)  # "liabil-\nity" -> "liability"
     text = re.sub(r"\s+", " ", text.lower())
     return text.strip(" .;:,\"'")

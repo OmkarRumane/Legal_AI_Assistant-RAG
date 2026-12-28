@@ -125,3 +125,11 @@ def test_playbook_findings_need_a_real_quote_unless_not_addressed(clauses):
         "Vendor owns all deliverables forever": "excerpt not found in the contract",
     }
     assert all(r.category == "playbook" for r in rejected)
+
+
+def test_quote_with_a_non_breaking_hyphen_is_kept(clauses):
+    hyphenated = clauses[1].model_copy(update={"text": "Either party may give notice of non-renewal."})
+    finding = risk("C2", "may give notice of non\u2011renewal")
+    kept, rejected = verify_findings("risk", [finding], [hyphenated])
+    assert kept == [finding]
+    assert rejected == []

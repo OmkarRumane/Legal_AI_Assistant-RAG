@@ -33,17 +33,15 @@ def _same_sentence(excerpt: str, quote: str) -> bool:
 
 
 def _ran(analysis: dict, category: str, step: str) -> bool:
-    """An empty result counts as run unless the review reports that its step failed."""
+    """Whether the step finished: the result is there and no part of it reported a failure."""
     if category not in analysis:
         return False
-    if analysis[category]:
-        return True
     return not any(e.startswith(f"{step}:") for e in analysis.get("errors", []))
 
 
 def score(analysis: dict, key: dict) -> dict:
     """Per category: found (of total), the expected items missed, and unmatched findings.
-    A category whose step did not run is left out."""
+    A category whose step failed, wholly or partly, is left out."""
     result = {}
     if _ran(analysis, "risks", "risk"):
         risks = analysis["risks"]

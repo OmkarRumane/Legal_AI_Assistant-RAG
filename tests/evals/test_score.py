@@ -92,3 +92,12 @@ def test_key_matches_its_contract(path):
         for quote in (risk["quote"], risk.get("also", risk["quote"])):
             assert len(quote) >= 20 and quote in text, risk["name"]
     assert set(key.get("playbook", {})) <= rules
+
+
+def test_a_partly_failed_step_is_not_scored():
+    analysis = {
+        "playbook": [{"rule_id": "indemnity", "status": "deviates"}],
+        "errors": ["playbook: rule 'Renewal' could not be checked (RateLimitError)"],
+    }
+
+    assert "playbook" not in score(analysis, KEY)

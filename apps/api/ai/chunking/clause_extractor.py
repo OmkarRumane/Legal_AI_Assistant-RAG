@@ -34,7 +34,7 @@ _NOT_A_TITLE = re.compile(
     r"july|august|september|october|november|december)\b",
     re.IGNORECASE,
 )
-_MINOR_WORDS = {"a", "an", "and", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with"}
+_MINOR_WORDS = {"a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with"}
 _ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
 
 

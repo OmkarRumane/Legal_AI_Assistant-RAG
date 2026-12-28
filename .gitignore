@@ -29,3 +29,6 @@ CLAUDE.local.md
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+
+# Word files built from evals/contracts
+evals/build/

@@ -100,12 +100,17 @@ review; the server keeps none. Download a copy to move them to another browser.
 
 ## Checking accuracy
 
-`evals/services_agreement.json` lists what a good review of the sample services agreement should
-find. Score a saved review against it:
+`evals/contracts/` holds fictional contracts (services, NDA, employment, lease; one one-sided and
+one mostly fair of each) and `evals/keys/` says what a good review of each should find. The keys
+are not reviewed by a lawyer.
 
 ```bash
-uv run python -m evals.score data/processed/<document_id>.analysis.json
+uv run python -m evals.build_contracts     # Word files in evals/build/, to upload and review
+uv run python -m evals.score --all         # score the saved reviews and total them
+uv run python -m evals.score data/processed/<document_id>.analysis.json   # one review
 ```
+
+The single-review form uses the key for the sample services agreement unless you pass `--key`.
 
 ## Project layout
 

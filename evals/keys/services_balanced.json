@@ -1,0 +1,21 @@
+{
+  "contract": "services_balanced.docx",
+  "note": "Fictional contract. Drafted and checked by Claude; not reviewed by a lawyer. Mostly fair; any finding is a possible false alarm.",
+  "risks": [],
+  "compliance": [],
+  "missing_clauses": [],
+  "playbook": {
+    "limitation-of-liability": "meets",
+    "indemnity": "meets",
+    "termination-for-convenience": "meets",
+    "payment-terms": "meets",
+    "governing-law": "meets",
+    "confidentiality": "meets",
+    "ip-ownership": "meets",
+    "data-protection": "meets",
+    "auto-renewal": "meets",
+    "restrictive-covenants": "meets",
+    "assignment": "meets",
+    "force-majeure": "meets"
+  }
+}

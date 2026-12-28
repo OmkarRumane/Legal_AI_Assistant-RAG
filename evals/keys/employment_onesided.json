@@ -1,0 +1,86 @@
+{
+  "contract": "employment_onesided.docx",
+  "note": "Fictional contract. Drafted and checked by Claude; not reviewed by a lawyer. Employee's point of view.",
+  "risks": [
+    {
+      "name": "Duties and place changed at will",
+      "quote": "The Company may change the Employee's role, duties, salary or place of work at any time without notice or consent."
+    },
+    {
+      "name": "Unlimited unpaid hours",
+      "quote": "The Employee shall work such hours as the Company requires, including weekends, without any overtime pay or compensatory leave."
+    },
+    {
+      "name": "Lopsided notice",
+      "quote": "The Company may terminate employment at any time without notice or reason, while the Employee must give one hundred and eighty (180) days' notice to resign."
+    },
+    {
+      "name": "Salary forfeiture",
+      "quote": "If the Employee leaves without serving full notice, all unpaid salary and benefits shall be forfeited."
+    },
+    {
+      "name": "Service bond",
+      "quote": "If the Employee resigns within three (3) years, the Employee shall pay the Company INR 10,00,000."
+    },
+    {
+      "name": "Gratuity waived",
+      "quote": "The Employee waives any right to gratuity and provident fund contributions."
+    },
+    {
+      "name": "Personal inventions taken",
+      "quote": "Every invention or work the Employee creates, including in personal time and unrelated to the business, belongs to the Company."
+    },
+    {
+      "name": "Two-year non-compete",
+      "quote": "For two (2) years after leaving, the Employee shall not join or start any business in the information technology sector."
+    },
+    {
+      "name": "Original certificates held",
+      "quote": "The Employee shall deposit original educational certificates with the Company, which may keep them until the bond period ends."
+    }
+  ],
+  "compliance": [
+    {
+      "name": "Non-compete void (Contract Act s.27)",
+      "any": [
+        "s.27",
+        "section 27",
+        "restraint of trade"
+      ]
+    },
+    {
+      "name": "Gratuity cannot be waived",
+      "any": [
+        "gratuity"
+      ]
+    },
+    {
+      "name": "Provident fund cannot be waived",
+      "any": [
+        "provident",
+        "epf"
+      ]
+    }
+  ],
+  "missing_clauses": [
+    {
+      "name": "Prevention of sexual harassment",
+      "any": [
+        "harassment",
+        "posh"
+      ]
+    },
+    {
+      "name": "Leave",
+      "any": [
+        "leave"
+      ]
+    },
+    {
+      "name": "Probation",
+      "any": [
+        "probation"
+      ]
+    }
+  ]
+}

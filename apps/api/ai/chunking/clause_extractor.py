@@ -34,6 +34,7 @@ _NOT_A_TITLE = re.compile(
     r"july|august|september|october|november|december)\b",
     re.IGNORECASE,
 )
+_MINOR_WORDS = {"a", "an", "and", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with"}
 _ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100}
 
 
@@ -52,6 +53,14 @@ def _parse_number(raw: str) -> tuple[int, ...]:
     return (_roman_to_int(raw),)
 
 
+def _is_value_or_reference(title: str) -> bool:
+    if not _NOT_A_TITLE.match(title):
+        return False
+    words = re.findall(r"[^\W_]+", title)
+    title_cased = all(w[0].isupper() or w in _MINOR_WORDS for w in words)
+    return len(words) < 2 or not title_cased or any(c.isdigit() for c in title)
+
+
 def _candidate(line: str) -> tuple[tuple[int, ...], str] | None:
     """Return (number, title) if the line is shaped like a heading."""
     stripped = line.strip()
@@ -63,7 +72,7 @@ def _candidate(line: str) -> tuple[tuple[int, ...], str] | None:
         rest = m.group(3).strip()
         title = rest.lstrip(".:-–—) ").strip()
         separated = rest[:1] in {":", "-", "–", "—", ")"}
-        if rest and not separated and (not title[:1].isupper() or _NOT_A_TITLE.match(title)):
+        if rest and not separated and (not title[:1].isupper() or _is_value_or_reference(title)):
             return None  # "Section 3 of the IT Act applies."
         return _parse_number(m.group(2)), title
 
@@ -75,7 +84,7 @@ def _candidate(line: str) -> tuple[tuple[int, ...], str] | None:
         if title:
             if not (title[:1].isupper() or title[:1] in "\"'“("):
                 return None
-            if _NOT_A_TITLE.match(title):
+            if _is_value_or_reference(title):
                 return None  # "3.5 Lakhs shall be paid", "15. March 2026"
         return _parse_number(number), title
     return None

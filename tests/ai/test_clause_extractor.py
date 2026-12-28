@@ -1,3 +1,5 @@
+import pytest
+
 from apps.api.ai.chunking import clause_extractor
 from apps.api.ai.chunking.clause_extractor import extract_clauses
 
@@ -129,3 +131,19 @@ def test_ids_follow_the_contract_numbering(monkeypatch):
     ids = [c.clause_id for c in extract_clauses(text)]
     assert ids[:4] == ["C0", "C1", "C1.1", "C2"]
     assert ids[4] == "C2-p2"
+
+
+@pytest.mark.parametrize(
+    "heading", ["Hours and Leave", "Days of Work", "To the Vendor", "Months of Service"]
+)
+def test_headings_starting_with_a_unit_or_preposition_are_clauses(heading):
+    text = f"1. Appointment\nRole.\n2. {heading}\nDetails.\n3. Benefits\nMore."
+
+    assert [c.clause_id for c in extract_clauses(text)] == ["C1", "C2", "C3"]
+
+
+@pytest.mark.parametrize("line", ["2. Lakhs shall be paid", "2. March 2026", "2. Days"])
+def test_wrapped_values_are_not_headings(line):
+    text = f"1. Fees\nThe fee is\n{line}\n2. Term\nOne year."
+
+    assert [c.heading for c in extract_clauses(text)] == ["1. Fees", "2. Term"]

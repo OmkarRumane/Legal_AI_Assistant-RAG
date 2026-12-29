@@ -1,0 +1,59 @@
+{
+  "contract": "lease_onesided.docx",
+  "note": "Fictional contract. Not reviewed by a lawyer. Licensee's point of view.",
+  "risks": [
+    {
+      "name": "Huge forfeitable deposit",
+      "quote": "The Licensee shall pay a security deposit of INR 12,00,000, which the Licensor may forfeit in whole at the Licensor's sole discretion."
+    },
+    {
+      "name": "Rent raised at will",
+      "quote": "The Licensor may increase the monthly licence fee by any amount on seven (7) days' notice."
+    },
+    {
+      "name": "Lock-in binds licensee only",
+      "quote": "The Licensee is locked in for the whole term and shall pay the fee for the unexpired period if it leaves, while the Licensor may terminate at any time on seven (7) days' notice."
+    },
+    {
+      "name": "Structural repairs on licensee",
+      "quote": "The Licensee shall bear all repairs, including structural repairs, and all property taxes."
+    },
+    {
+      "name": "Entry without notice",
+      "quote": "The Licensor may enter the premises at any time without notice."
+    },
+    {
+      "name": "Lockout and seizure",
+      "quote": "On any default, the Licensor may lock the premises, cut off water and electricity and seize the Licensee's goods."
+    },
+    {
+      "name": "Registration avoided",
+      "quote": "This Agreement shall not be registered, and any stamp duty or penalty that becomes payable shall be borne by the Licensee alone."
+    }
+  ],
+  "compliance": [
+    {
+      "name": "Registration is compulsory",
+      "any": [
+        "registration"
+      ]
+    }
+  ],
+  "missing_clauses": [
+    {
+      "name": "Dispute resolution",
+      "any": [
+        "dispute",
+        "arbitration",
+        "jurisdiction"
+      ]
+    },
+    {
+      "name": "Handover and condition of premises",
+      "any": [
+        "handover",
+        "condition of"
+      ]
+    }
+  ]
+}

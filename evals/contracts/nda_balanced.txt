@@ -1,0 +1,27 @@
+MUTUAL NON-DISCLOSURE AGREEMENT
+
+This Agreement is made at Hyderabad between Copperleaf Labs Private Limited and Riverstone Devices Private Limited, each a disclosing and a receiving party.
+
+1. Definition
+Confidential Information means non-public information that a party discloses and marks as confidential or that a reasonable person would understand to be confidential.
+
+2. Exclusions
+It does not include information that is public without breach, already known to the receiving party, independently developed by it, or lawfully received from a third party. A disclosure required by law is permitted after notice to the disclosing party where the law allows.
+
+3. Permitted Use
+Each party shall use the information only to evaluate a possible partnership and share it only with employees and advisers who need it and are bound to keep it confidential.
+
+4. Term
+This Agreement lasts two (2) years, and the duties of confidentiality survive for three (3) years after it ends.
+
+5. Return of Information
+On request, each party shall return or destroy the other party's information and confirm this in writing.
+
+6. No Licence
+No licence or transfer of intellectual property is granted by this Agreement.
+
+7. Remedies
+Each party may seek injunctive relief for a breach, in addition to damages it can prove.
+
+8. Governing Law
+This Agreement is governed by the laws of India and the courts of Hyderabad have exclusive jurisdiction.

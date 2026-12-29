@@ -245,7 +245,24 @@ def test_playbook_page_saves_rules_in_the_session_library():
     assert calls == [("GET", "/playbook"), ("POST", "/playbook/validate")]
     saved = app.session_state["library"]["saved"]["Default"]["rules"]
     assert saved == [{**rules[0], "absence_meets": False}]
-    assert "Saved 1 rules" in app.success[0].value
+    assert "Saved 1 rule." in app.success[0].value
+
+
+def test_playbook_page_numbers_a_rejected_rule_from_one():
+    default = {"name": "Default", "rules": []}
+    problem = {"loc": ["body", "rules", 1, "topic"], "msg": "Field required"}
+
+    def api(method, url, **kwargs):
+        if method == "GET":
+            return FakeAPI.response(200, default)
+        return FakeAPI.response(422, {"detail": [problem]})
+
+    with patch("requests.request", side_effect=api):
+        app = AppTest.from_file(str(UI_DIR / "views" / "playbook.py"), default_timeout=30)
+        app.run()
+        next(b for b in app.button if "Save playbook" in b.label).click().run()
+
+    assert "rule 2 → topic: Field required" in app.error[0].value
 
 
 def test_review_sends_the_users_key_and_playbook():

@@ -18,6 +18,17 @@ st.caption(
 )
 
 
+def counted(count: int, noun: str) -> str:
+    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+
+
+def location(loc: list) -> str:
+    parts = [str(p) for p in loc[1:]]
+    if len(loc) > 2 and loc[1] == "rules" and isinstance(loc[2], int):
+        parts[:2] = [f"rule {loc[2] + 1}"]
+    return " → ".join(parts)
+
+
 def checked(response: requests.Response | None) -> dict | None:
     if response is None:
         return None
@@ -25,7 +36,7 @@ def checked(response: requests.Response | None) -> dict | None:
         return response.json()
     if response.status_code == 422:
         problems = [
-            f"{' → '.join(str(p) for p in e.get('loc', [])[1:])}: {e.get('msg')}"
+            f"{location(e.get('loc', []))}: {e.get('msg')}"
             for e in response.json().get("detail", [])
         ]
         st.error("The playbook was not saved:\n\n" + "\n".join(f"- {p}" for p in problems))
@@ -114,7 +125,7 @@ if default:
         if mine:
             change(mine["name"], upsert={mine["name"]: mine})
             st.session_state["playbook_notice"] = (
-                f"Saved {len(mine['rules'])} rules. They apply to your next review."
+                f"Saved {counted(len(mine['rules']), 'rule')}. They apply to your next review."
             )
             st.rerun()
     if col2.button("🗑️ Delete this playbook", disabled=not active):
@@ -138,7 +149,7 @@ if default:
                     valid[mine["name"]] = mine
             if valid:
                 change(active, upsert=valid)
-                st.session_state["playbook_notice"] = f"Imported {len(valid)} playbooks."
+                st.session_state["playbook_notice"] = f"Imported {counted(len(valid), 'playbook')}."
                 st.rerun()
             else:
                 st.error("No playbooks were found in that file.")

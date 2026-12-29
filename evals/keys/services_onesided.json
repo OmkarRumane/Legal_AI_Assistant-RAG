@@ -1,0 +1,96 @@
+{
+  "contract": "services_onesided.docx",
+  "note": "Fictional contract. Not reviewed by a lawyer. Client's point of view.",
+  "risks": [
+    {
+      "name": "Scope changed by vendor",
+      "quote": "The Vendor may change the scope, features or delivery dates of the Services at its sole discretion."
+    },
+    {
+      "name": "Deemed acceptance in 2 days",
+      "quote": "Each deliverable is deemed accepted if the Client does not reject it in writing within two (2) days of delivery."
+    },
+    {
+      "name": "Fees paid fully in advance",
+      "quote": "The Client shall pay the entire contract value of INR 36,00,000 in advance on signing, and no part of it is refundable for any reason."
+    },
+    {
+      "name": "Price increase at will",
+      "quote": "The Vendor may revise its rates at any time by notice to the Client, and the revised rates apply immediately."
+    },
+    {
+      "name": "Licence only, revocable",
+      "quote": "The Vendor grants the Client a revocable, non-exclusive licence to use the deliverables only while this Agreement is in force."
+    },
+    {
+      "name": "Data used for any purpose",
+      "quote": "The Vendor may use, copy, sell or share any data provided by the Client, including personal data of its customers, for any purpose."
+    },
+    {
+      "name": "No liability at all",
+      "quote": "The Vendor shall have no liability for any loss or damage of any kind, howsoever caused."
+    },
+    {
+      "name": "Client indemnifies for vendor fault",
+      "quote": "The Client shall indemnify the Vendor against all claims, including claims caused by the negligence or wilful misconduct of the Vendor."
+    },
+    {
+      "name": "Vendor suspends without notice",
+      "quote": "The Vendor may suspend the Services without notice and without liability whenever it considers it appropriate."
+    },
+    {
+      "name": "Vendor alone picks arbitrator",
+      "quote": "Any dispute shall be referred to a sole arbitrator appointed by the Vendor alone, whose seat shall be in London."
+    }
+  ],
+  "compliance": [
+    {
+      "name": "Personal data (DPDP Act)",
+      "any": [
+        "dpdp",
+        "digital personal data"
+      ]
+    }
+  ],
+  "missing_clauses": [
+    {
+      "name": "Confidentiality",
+      "any": [
+        "confidential"
+      ]
+    },
+    {
+      "name": "Data protection",
+      "any": [
+        "data protection",
+        "privacy"
+      ]
+    },
+    {
+      "name": "Warranties",
+      "any": [
+        "warrant"
+      ]
+    },
+    {
+      "name": "Force majeure",
+      "any": [
+        "force majeure"
+      ]
+    }
+  ],
+  "playbook": {
+    "limitation-of-liability": "deviates",
+    "indemnity": "deviates",
+    "termination-for-convenience": "deviates",
+    "payment-terms": "deviates",
+    "governing-law": "deviates",
+    "confidentiality": "not_addressed",
+    "ip-ownership": "deviates",
+    "data-protection": "deviates",
+    "auto-renewal": "meets",
+    "restrictive-covenants": "meets",
+    "assignment": "not_addressed",
+    "force-majeure": "not_addressed"
+  }
+}

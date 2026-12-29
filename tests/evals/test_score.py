@@ -101,3 +101,16 @@ def test_a_partly_failed_step_is_not_scored():
     }
 
     assert "playbook" not in score(analysis, KEY)
+
+
+def test_compliance_and_missing_clause_findings_outside_the_key_are_listed():
+    analysis = {
+        "compliance": [{"regulation": "Stamp Act", "issue": "unstamped"}],
+        "missing_clauses": [{"clause_name": "Warranties"}],
+    }
+    key = {"risks": [], "compliance": [], "missing_clauses": []}
+
+    result = score(analysis, key)
+
+    assert result["compliance"]["unmatched"] == ["Stamp Act"]
+    assert result["missing_clauses"]["unmatched"] == ["Warranties"]

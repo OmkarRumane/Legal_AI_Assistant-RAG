@@ -11,7 +11,7 @@ questions with cited clauses, and produce a redlined Word file.
 - **RAG (Q&A only):** `ai/rag/` embeds clauses locally (FastEmbed) into Chroma (`data/vector_db/`).
   The full review does not retrieve: it reads every clause
 - **UI:** Streamlit (`apps/ui`), which calls the API at `http://localhost:8000/api/v1`
-- **Package manager:** `uv` (Python ≥ 3.10)
+- **Package manager:** `uv` (Python ≥ 3.11)
 
 ## Commands (run from the repo root)
 ```bash

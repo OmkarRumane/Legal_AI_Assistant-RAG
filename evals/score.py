@@ -70,7 +70,13 @@ def score(analysis: dict, key: dict) -> dict:
                 for e in key[category]
                 if not any(word in t for word in e["any"] for t in texts)
             ]
-            result[category] = _part(missed, len(key[category]), [])
+            words = [word for e in key[category] for word in e["any"]]
+            unmatched = [
+                f[fields[0]]
+                for f, t in zip(analysis[category], texts)
+                if not any(word in t for word in words)
+            ]
+            result[category] = _part(missed, len(key[category]), unmatched)
     if key.get("playbook") and _ran(analysis, "playbook", "playbook"):
         got = {f["rule_id"]: f["status"] for f in analysis["playbook"]}
         checked = {r: s for r, s in key["playbook"].items() if r in got}

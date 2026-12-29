@@ -23,7 +23,7 @@ isn't actually in the contract. You can then:
 
 ## Quick start
 
-Requires Python ≥ 3.10, [uv](https://docs.astral.sh/uv/) and a [Groq](https://console.groq.com) API key.
+Requires Python ≥ 3.11, [uv](https://docs.astral.sh/uv/) and a [Groq](https://console.groq.com) API key.
 
 ```bash
 uv sync
@@ -37,13 +37,17 @@ uv run streamlit run apps/ui/app.py
 # other ports: add --port 8002 to uvicorn and set API_URL=http://localhost:8002/api/v1 for the UI
 ```
 
-Run both commands from the repo root.
+Run both commands from the repo root. A Groq key typed in the UI sidebar is used instead of the
+one in `.env`.
 
 In the UI:
 1. **Upload** a contract.
 2. **Analyze**: click *Review whole contract* and watch each step complete. Ask questions below.
+   If some steps fail, *Retry failed steps* reruns only those.
 3. **Reports**: download the report, or click *Create redlined Word file*.
 4. **Playbook**: edit your standard positions. They are saved in your browser and apply to your next review.
+
+Uploads are limited to 10 MB, 400,000 characters of text and, for scanned PDFs, 50 OCR pages.
 
 ## How it works
 
@@ -71,6 +75,10 @@ to use another FastEmbed model.
 - **LangGraph** orchestrates the agents. **Groq** (`openai/gpt-oss-120b` by default, set `LLM_MODEL` in `.env` to change) does the
   reading, and every LLM output is validated with **Pydantic** structured output.
 - Reviews and redlines run as **background jobs**, so the UI can show live progress.
+- When Groq rate-limits a key, calls pause and resume, for up to `LLM_RATE_LIMIT_WAIT_SECONDS`
+  (default 600) per call.
+- NDAs, employment, lease and services contracts are also checked for missing clauses against
+  the checklists in `apps/api/checklists/checklists.json`.
 - Contract text is treated as untrusted input: it is fenced in prompts and escaped in the UI.
 - Redlines are written as real Word revisions (`w:ins`/`w:del`). An edit is only placed inside
   its own clause, where its text occurs exactly once. Paragraphs containing fields, links,
@@ -81,7 +89,7 @@ to use another FastEmbed model.
 | Method & path | What it does |
 |---|---|
 | `POST /api/v1/documents/upload` | Upload a PDF/DOCX/XLSX; returns its `document_id` |
-| `POST /api/v1/analysis/documents/{id}/jobs` | Start a review (202 + job) |
+| `POST /api/v1/analysis/documents/{id}/jobs` | Start a review (202 + job); `?retry_failed=true` reruns failed steps |
 | `GET  /api/v1/jobs/{job_id}` | Job status, current step and progress |
 | `GET  /api/v1/analysis/documents/{id}` | Latest review (`ContractAnalysis`) |
 | `POST /api/v1/analysis/documents/{id}/questions` | Ask a question; answer with verified citations |
@@ -89,14 +97,15 @@ to use another FastEmbed model.
 | `GET  /api/v1/redlines/documents/{id}` | Download the latest redlined `.docx` |
 | `GET /api/v1/playbook`, `POST /api/v1/playbook/validate` | The default playbook; check your own |
 | `DELETE /api/v1/documents/{id}` | Delete a contract and its results |
+| `GET /api/v1/health` | Health check |
 
 `POST /api/v1/analysis/documents/{id}` and `POST /api/v1/redlines/documents/{id}` do the same
-work as the job endpoints in a single blocking request. Interactive docs are at `/docs`.
+work as the job endpoints in a single blocking request. Interactive docs are at `/docs`. Send your own Groq key in the `X-Groq-Api-Key` header.
 
 ## Sharing it with others
 
 Set `PUBLIC_MODE=true` in `.env`: each visitor then enters their own Groq key in the sidebar (the
-server's key is never used), uploads are deleted after `RETENTION_HOURS` (default 24) and the API
+server's key is never used), each key can run 2 jobs at a time, uploads are deleted after `RETENTION_HOURS` (default 24) and the API
 docs are off. Expose only the Streamlit UI (set `server.address` in `.streamlit/config.toml` behind
 an HTTPS proxy) and keep the API on localhost.
 
@@ -110,11 +119,24 @@ review; the server keeps none. Download a copy to move them to another browser.
 
 ## Checking accuracy
 
-`evals/services_agreement.json` lists what a good review of the sample services agreement should
-find. Score a saved review against it:
+`evals/contracts/` holds fictional contracts (services, NDA, employment, lease; one one-sided and
+one mostly fair of each). `evals/keys/` = what a good review of each should find; not
+lawyer-reviewed.
 
 ```bash
-uv run python -m evals.score data/processed/<document_id>.analysis.json
+uv run python -m evals.build_contracts     # Word files in evals/build/, to upload and review
+uv run python -m evals.score --all         # score the saved reviews and total them
+uv run python -m evals.score data/processed/<document_id>.analysis.json   # one review
+```
+
+Single-review form: default key `evals/services_agreement.json`; `--key` overrides. Latest scores
+are in [`evals/RESULTS.md`](evals/RESULTS.md).
+
+Question retrieval has its own evaluation, described in [`evals/README.md`](evals/README.md):
+
+```bash
+uv run python -m evals.run              # retrieval only, no Groq key
+uv run python -m evals.run --answers    # also scores Groq's answers
 ```
 
 ## Project layout
@@ -122,6 +144,7 @@ uv run python -m evals.score data/processed/<document_id>.analysis.json
 ```
 apps/api/
   api/v1/routes/     HTTP routes (thin)
+  core/              settings, Groq client and rate limiting, logging
   services/          business logic, background jobs
   ai/pipeline/       LangGraph graph, review agents, classifier, playbook, Q&A, redline drafter, verifier
   ai/prompts/        prompt templates
@@ -129,9 +152,12 @@ apps/api/
   ai/rag/            embeddings and the clause vector index
   ai/loaders/        PDF / DOCX / XLSX text extraction
   models/            Pydantic models
-  db/                document, review, redline and playbook storage (JSON files under data/)
+  db/                document, review and redline storage under data/; default playbook loader
+  checklists/        standard clauses by contract type
+  playbooks/         built-in default playbook
   utils/             Word tracked-changes writer, text matching
 apps/ui/             Streamlit app (pages + shared components)
+evals/               sample contracts, answer keys and scoring
 tests/               pytest (offline: LLM calls are mocked)
 ```
 

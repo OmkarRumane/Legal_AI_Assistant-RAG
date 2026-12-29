@@ -1,0 +1,42 @@
+MASTER SERVICES AGREEMENT
+
+This Agreement is made at Bengaluru between Marigold Foods Private Limited (the Client) and Teakwood Systems Private Limited (the Supplier).
+
+1. Services and Acceptance
+The Supplier shall provide the software development services set out in each statement of work. The Client shall test each deliverable for fifteen (15) business days and accept it in writing or list its defects, which the Supplier shall correct at no charge. Changes to scope require a written change order signed by both parties.
+
+2. Service Levels and Warranties
+The Supplier warrants that the services will be performed with reasonable skill and care and that each deliverable will conform to its specification for ninety (90) days after acceptance, failing which the Supplier shall correct it or refund the fees for it.
+
+3. Fees and Payment
+The Client shall pay each correct and undisputed invoice within forty-five (45) days of receipt. The Client may withhold amounts disputed in good faith. Late payments carry simple interest at 9% a year, subject to any statutory interest under the MSMED Act, 2006. GST is payable extra and TDS shall be deducted as required by law.
+
+4. Intellectual Property
+Upon payment, the Supplier assigns to the Client all rights in the deliverables, worldwide and for the full term of those rights, and section 19(5) and 19(6) of the Copyright Act, 1957 shall not apply. The Supplier keeps its pre-existing materials and grants the Client a perpetual, royalty-free licence to use them as part of the deliverables.
+
+5. Confidentiality
+Each party shall keep the other party's information confidential and use it only for this Agreement, except information that is public, already known, independently developed or required by law to be disclosed. This obligation survives for three (3) years after this Agreement ends.
+
+6. Data Protection
+Where the Supplier processes personal data for the Client, it shall act only on the Client's instructions, keep reasonable security safeguards as required by the Digital Personal Data Protection Act, 2023, notify the Client of any personal data breach without undue delay and within twenty-four (24) hours, assist the Client in reporting it, and delete or return the data when this Agreement ends.
+
+7. Indemnity
+The Supplier shall indemnify the Client against third-party claims arising from infringement of intellectual property rights, breach of data protection law or breach of confidentiality by the Supplier.
+
+8. Limitation of Liability
+Each party's total liability is limited to the fees paid or payable in the twelve (12) months before the claim. This limit does not apply to fraud, wilful misconduct, breach of confidentiality, data protection breaches or the intellectual property indemnity.
+
+9. Term and Termination
+This Agreement lasts one (1) year and is renewed only by written agreement of both parties. The Client may terminate for convenience on thirty (30) days' written notice, paying only for work done up to termination. Either party may terminate for a material breach not cured within thirty (30) days. On exit the Supplier shall give reasonable transition assistance.
+
+10. Non-Solicitation
+Neither party shall solicit the other party's employees during the term and for twelve (12) months after it.
+
+11. Assignment and Subcontracting
+The Supplier shall not assign or subcontract without the Client's prior written consent. The Client may assign this Agreement to its group companies.
+
+12. Force Majeure
+Neither party is liable for delay caused by events beyond its reasonable control, but this does not excuse payment of amounts already due. Either party may terminate if such an event lasts more than sixty (60) days.
+
+13. Governing Law and Disputes
+This Agreement is governed by the laws of India. Disputes shall be resolved by arbitration under the Arbitration and Conciliation Act, 1996, by a sole arbitrator appointed by both parties, seated in Bengaluru.

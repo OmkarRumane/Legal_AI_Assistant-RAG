@@ -1,0 +1,33 @@
+SOFTWARE SERVICES AGREEMENT
+
+This Agreement is made at Mumbai between Kestrel Retail Private Limited (the Client) and Bluepine Softworks LLP (the Vendor).
+
+1. Services
+The Vendor shall develop and maintain an online ordering system for the Client. The Vendor may change the scope, features or delivery dates of the Services at its sole discretion.
+
+2. Delivery and Acceptance
+Each deliverable is deemed accepted if the Client does not reject it in writing within two (2) days of delivery.
+
+3. Fees
+The Client shall pay the entire contract value of INR 36,00,000 in advance on signing, and no part of it is refundable for any reason. The Vendor may revise its rates at any time by notice to the Client, and the revised rates apply immediately.
+
+4. Intellectual Property
+The Vendor grants the Client a revocable, non-exclusive licence to use the deliverables only while this Agreement is in force.
+
+5. Client Data
+The Vendor may use, copy, sell or share any data provided by the Client, including personal data of its customers, for any purpose.
+
+6. Liability
+The Vendor shall have no liability for any loss or damage of any kind, howsoever caused.
+
+7. Indemnity
+The Client shall indemnify the Vendor against all claims, including claims caused by the negligence or wilful misconduct of the Vendor.
+
+8. Suspension
+The Vendor may suspend the Services without notice and without liability whenever it considers it appropriate.
+
+9. Term
+This Agreement is for a fixed term of three (3) years and the Client has no right to terminate it early.
+
+10. Governing Law and Disputes
+This Agreement is governed by the laws of England and Wales. Any dispute shall be referred to a sole arbitrator appointed by the Vendor alone, whose seat shall be in London.

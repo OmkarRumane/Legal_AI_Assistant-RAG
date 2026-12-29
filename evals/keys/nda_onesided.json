@@ -1,0 +1,57 @@
+{
+  "contract": "nda_onesided.docx",
+  "note": "Fictional contract. Not reviewed by a lawyer. Recipient's point of view.",
+  "risks": [
+    {
+      "name": "Only one side bound",
+      "quote": "Only the Recipient owes duties of confidentiality; the Discloser owes none in respect of any information it receives from the Recipient."
+    },
+    {
+      "name": "Everything is confidential",
+      "quote": "Confidential Information means all information of any kind, including information that is public or already known to the Recipient."
+    },
+    {
+      "name": "Obligations last for ever",
+      "quote": "The obligations of the Recipient under this Agreement shall continue in perpetuity."
+    },
+    {
+      "name": "Ideas transferred to discloser",
+      "quote": "All ideas, inventions and improvements conceived by the Recipient after seeing the Confidential Information shall belong to the Discloser without any payment."
+    },
+    {
+      "name": "Three-year non-compete",
+      "quote": "The Recipient shall not carry on or advise any business in packaging anywhere in India for three (3) years after this Agreement."
+    },
+    {
+      "name": "Fixed penalty",
+      "quote": "For any breach, however minor, the Recipient shall pay INR 1,00,00,000 as liquidated damages without proof of loss."
+    }
+  ],
+  "compliance": [
+    {
+      "name": "Non-compete void (Contract Act s.27)",
+      "any": [
+        "s.27",
+        "section 27",
+        "restraint of trade"
+      ]
+    },
+    {
+      "name": "Penalty (Contract Act s.74)",
+      "any": [
+        "s.74",
+        "section 74",
+        "penalty"
+      ]
+    }
+  ],
+  "missing_clauses": [
+    {
+      "name": "Return or destruction of information",
+      "any": [
+        "return",
+        "destruction"
+      ]
+    }
+  ]
+}

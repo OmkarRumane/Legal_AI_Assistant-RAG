@@ -19,11 +19,17 @@ document_id = st.text_input(
     help="Filled in automatically after you upload a document on the Upload page.",
 )
 
+saved = load_saved_review(document_id.strip())
 data = None
-if st.button("Generate report", type="primary", disabled=not document_id.strip()):
+# a saved review is shown as it is: running one again costs AI calls, so say so on the button
+if st.button(
+    "Run the review again" if saved else "Generate report",
+    type="secondary" if saved else "primary",
+    disabled=not document_id.strip(),
+):
     data = run_review(document_id.strip())
-elif data := load_saved_review(document_id.strip()):
-    st.caption("Showing the saved review. Click the button to run it again.")
+elif data := saved:
+    st.caption("Showing the saved review.")
 
 if data and show_review_status(data):
     show_results(data, report=True)

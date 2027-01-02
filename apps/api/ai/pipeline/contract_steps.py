@@ -27,6 +27,10 @@ PROFILE_KEY_CLAUSE_CHARS = 3000
 # over that budget fails outright (413 Payload Too Large) no matter how many times it's retried.
 # The summary only needs the gist of the worst issues (already sorted most-severe-first), not
 # every finding verbatim, so both the count per category and each field's length are capped.
+# Contract text sent to the missing-clause check, which has to see every clause in one call.
+OUTLINE_MAX_CHARS = 12000
+MIN_PREVIEW_CHARS = 160
+MIN_SENTENCE_CHARS = 40
 MAX_SUMMARY_FINDINGS = 8
 MAX_SUMMARY_FIELD_CHARS = 160
 
@@ -194,11 +198,39 @@ def strip_fences(text: str) -> str:
     return _FENCE.sub("[removed-tag]", text)
 
 
-def render_clause_outline(clauses: list[Clause], preview_chars: int = 160) -> str:
-    """One line per clause: id, heading and its first words (untrusted text is de-fenced)."""
+def _shares(lengths: list[int], budget: int) -> list[int]:
+    """Split the budget between clauses; what short ones don't need goes to longer ones."""
+    shares = [0] * len(lengths)
+    order = sorted(range(len(lengths)), key=lengths.__getitem__)
+    for done, index in enumerate(order):
+        shares[index] = min(lengths[index], budget // (len(order) - done))
+        budget -= shares[index]
+    return [max(share, MIN_PREVIEW_CHARS) for share in shares]
+
+
+def _abridge(text: str, limit: int) -> str:
+    """The text if it fits, else the opening words of its sentences, so a topic raised late in
+    a long clause still shows. With too many sentences to fit, they are sampled evenly from
+    the first to the last."""
+    if len(text) <= limit:
+        return text
+    gap = " … "
+    sentences = re.split(r"(?<=[.;:])\s+", text)
+    each = max(limit // len(sentences) - len(gap), MIN_SENTENCE_CHARS)
+    fits = max((limit + len(gap)) // (each + len(gap)), 2)
+    if len(sentences) > fits:
+        step = (len(sentences) - 1) / (fits - 1)
+        sentences = [sentences[round(i * step)] for i in range(fits)]
+    return gap.join(s[:each] for s in sentences)
+
+
+def render_clause_outline(clauses: list[Clause], budget: int = OUTLINE_MAX_CHARS) -> str:
+    """One line per clause: id, heading and as much of its text as the budget allows
+    (untrusted text is de-fenced)."""
+    texts = [re.sub(r"\s+", " ", c.text) for c in clauses]
     lines = []
-    for c in clauses:
-        preview = re.sub(r"\s+", " ", c.text)[:preview_chars]
+    for c, text, share in zip(clauses, texts, _shares([len(t) for t in texts], budget)):
+        preview = _abridge(text, share)
         lines.append(
             f"[{c.clause_id}] {c.heading}" + (f" :: {preview}" if preview else "")
         )

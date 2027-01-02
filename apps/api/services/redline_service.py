@@ -83,7 +83,8 @@ class RedlineService:
             if progress:
                 progress(message, min(done / total, 0.99), failed=failed)
 
-        plan = self.drafter.plan(analysis, clauses, profile_to_text(analysis.profile), step)
+        profile = profile_to_text(analysis.profile, analysis.party)
+        plan = self.drafter.plan(analysis, clauses, profile, step)
 
         upload = find_upload(document_id)
         if upload and upload.lower().endswith(".docx"):

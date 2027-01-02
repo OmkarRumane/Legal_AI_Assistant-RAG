@@ -55,11 +55,13 @@ class _StructuredStep:
             return None, [f"{self.name}: step failed ({type(exc).__name__})"]
 
 
-def profile_to_text(profile: ContractProfile | None) -> str:
-    """Rendered for prompts. Values come from contract text, so prompt fence tags are removed."""
-    if profile is None:
-        return "Unknown"
-    return strip_fences(_profile_lines(profile))
+def profile_to_text(profile: ContractProfile | None, party: str | None = None) -> str:
+    """Rendered for prompts. Values come from contract text or the user, so prompt fence tags
+    are removed. party is the side the review is written for."""
+    text = "Unknown" if profile is None else _profile_lines(profile)
+    if party and party.strip():
+        text += f"\nOur side: {' '.join(party.split())}"
+    return strip_fences(text)
 
 
 def _profile_lines(profile: ContractProfile) -> str:

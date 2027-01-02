@@ -117,12 +117,33 @@ def load_saved_review(document_id: str) -> dict | None:
     return st.session_state["last_analysis"]
 
 
-def run_review(document_id: str, retry_failed: bool = False) -> dict | None:
+def party_input(document_id: str) -> str:
+    """Which side the next review is written for; kept per document across pages."""
+    sides = st.session_state.setdefault("sides", {})
+    key = f"party_{document_id}"
+    if key not in st.session_state and document_id in sides:
+        st.session_state[key] = sides[document_id]
+    party = st.text_input(
+        "Which side are you? (optional)",
+        key=key,
+        max_chars=200,
+        placeholder="e.g. Client, Tenant, Employee or your company's name",
+        help="Risks, missing clauses, the summary and the redline are written from this side. "
+        "The built-in playbook is written for the customer; edit it if you are the supplier.",
+    ).strip()
+    sides[document_id] = party
+    return party
+
+
+def run_review(document_id: str, retry_failed: bool = False, party: str = "") -> dict | None:
     """Stores the result in session state for other pages."""
     job = _start_job(
         f"/analysis/documents/{document_id}/jobs",
         params={"retry_failed": True} if retry_failed else None,
-        body={"playbook": playbook} if (playbook := active_playbook()) else None,
+        body={
+            **({"playbook": playbook} if (playbook := active_playbook()) else {}),
+            **({"party": party} if party else {}),
+        },
     )
     if job is None or not _wait_for_job(job, "Reviewing the contract"):
         return None
@@ -325,10 +346,11 @@ def show_review_status(data: dict) -> bool:
             for error in errors:
                 st.write(f"- {md_escape(error)}")
         if st.button("Retry failed steps", help="Keeps the results that already worked."):
-            if run_review(data["document_id"], retry_failed=True):
+            if run_review(data["document_id"], retry_failed=True, party=data.get("party") or ""):
                 st.rerun()
     else:
-        st.success(f"Reviewed {data['clause_count']} clauses of {name}.")
+        side = f" for {md_escape(data['party'])}" if data.get("party") else ""
+        st.success(f"Reviewed {data['clause_count']} clauses of {name}{side}.")
     return True
 
 

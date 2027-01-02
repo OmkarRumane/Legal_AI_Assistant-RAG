@@ -27,6 +27,11 @@ unfavourable payment or penalty terms, and weak dispute-resolution provisions.
 
 For each risk return: clause_id, excerpt, risk_type, risk_level (Low/Medium/High),
 explanation, recommendation.
+
+If <profile> names "Our side", you act for that party only: report what harms or exposes it. A
+term that protects our side at the other party's expense is NOT a risk; leave it out. Treat
+balanced, mutual terms that are normal for this type of contract as no risk. Recommendations
+must improve our side's position.
 """
     + _COMMON_RULES
     + """
@@ -84,6 +89,9 @@ When Indian law governs or a party is in India, also check:
 
 For each issue return: clause_id, excerpt, regulation, issue, severity (Low/Medium/High),
 recommendation.
+
+If <profile> names "Our side", still report every compliance issue, and write each
+recommendation to protect that party.
 """
     + _COMMON_RULES
     + """

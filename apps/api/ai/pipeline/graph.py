@@ -51,6 +51,7 @@ class PipelineState(TypedDict, total=False):
     previous: Optional[ContractAnalysis]
     reuse_playbook: bool
     custom_playbook: Optional[Playbook]
+    party: Optional[str]
     playbook_key: Optional[str]
     clauses: list[Clause]
     profile: Optional[ContractProfile]
@@ -136,8 +137,10 @@ def build_pipeline(
                     REVIEW_KEYS[category]: getattr(previous, REVIEW_KEYS[category]),
                     "rejected": _rejected_before(previous, category),
                 }
+            # obligations are facts about both parties; the other reviews take our side
+            party = None if category == "obligation" else state.get("party")
             findings, errors = reviewers[category].review(
-                clauses, profile=profile_to_text(state.get("profile"))
+                clauses, profile=profile_to_text(state.get("profile"), party)
             )
             if previous and errors:
                 earlier = getattr(previous, REVIEW_KEYS[category])
@@ -161,7 +164,7 @@ def build_pipeline(
         checklist = pick_checklist(profile.contract_type if profile else None)
         items, rejected, errors = missing_detector.detect(
             clauses,
-            profile_to_text(profile),
+            profile_to_text(profile, state.get("party")),
             **({"checklist": checklist.items} if checklist else {}),
         )
         if previous and errors and not items:
@@ -229,7 +232,9 @@ def build_pipeline(
             keys = [*REVIEW_KEYS.values(), "missing_clauses", "playbook", "profile"]
             if all(state.get(k) == getattr(previous, k) for k in keys):
                 return {"executive_summary": previous.executive_summary}
-        summary, errors = summarizer.summarize(state, profile_to_text(state.get("profile")))
+        summary, errors = summarizer.summarize(
+            state, profile_to_text(state.get("profile"), state.get("party"))
+        )
         return {"executive_summary": summary, "errors": errors}
 
     branches = [f"{c}_review" for c in REVIEW_KEYS] + ["missing_clauses", "playbook_review"]

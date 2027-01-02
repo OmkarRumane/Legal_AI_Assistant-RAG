@@ -15,6 +15,7 @@ questions with cited clauses, and produce a redlined Word file.
 
 ## Commands (run from the repo root)
 ```bash
+docker compose up --build                         # API + UI in containers
 uv sync                                           # install deps
 uv run uvicorn apps.api.main:app --reload         # API  → http://localhost:8000/docs
 uv run streamlit run apps/ui/app.py               # UI   → http://localhost:8501
@@ -90,7 +91,9 @@ Done: clause-by-clause review (risks, obligations, compliance, missing clauses, 
 Indian-law checks, executive summary) with a citation verifier; contract Q&A with verified
 citations; redlined Word file; background jobs with live progress and rate-limit waits in the UI;
 retry of failed steps; checklists by contract type; several named playbooks; OCR for scanned PDFs;
-public mode (`PUBLIC_MODE=true`: own Groq key required, uploads expire, API docs off).
+public mode (`PUBLIC_MODE=true`: own Groq key required, uploads expire, API docs off);
+choosing your side (`party` on the review job) for risks, compliance, missing clauses, summary
+and redline; Docker Compose; CI (`.github/workflows/ci.yml`).
 1. **No accounts.** A document is protected only by its unguessable id. When hosting, expose only the
    Streamlit UI, keep the API on localhost, and add HTTPS. No per-visitor request limit yet.
 2. Jobs are in-process and in-memory: fine for one local API process. A multi-worker

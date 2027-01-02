@@ -1,5 +1,9 @@
 # ⚖️ AI Legal Assistant
 
+[![CI](https://github.com/OmkarRumane/Legal_AI_Assistant-RAG/actions/workflows/ci.yml/badge.svg)](https://github.com/OmkarRumane/Legal_AI_Assistant-RAG/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 AI contract review for Indian businesses. Upload a contract (PDF, DOCX or XLSX) and a team of
 AI agents reads **every clause**:
 
@@ -11,6 +15,9 @@ AI agents reads **every clause**:
 - **Playbook check**: each of *your* standard positions → meets / fallback / deviates / not addressed
 - **Executive summary**: overall risk and the key actions to take
 
+Say **which side you are on** and risks, missing clauses, the summary and the redline are written
+for you.
+
 Every finding cites the clause and an exact quote, and a verifier drops anything whose quote
 isn't actually in the contract. You can then:
 
@@ -21,7 +28,37 @@ isn't actually in the contract. You can then:
 
 > This tool supports, and does not replace, review by a qualified lawyer.
 
+## What it looks like
+
+A review of a made-up, one-sided NDA from `evals/contracts/`.
+
+![Report with overall risk, counts and parties](docs/report.jpg)
+
+![Risks, each with its quote, reason and recommendation](docs/risks.jpg)
+
+## How accurate is it
+
+One run per contract on 8 made-up contracts, 29 December 2026 ([details](evals/RESULTS.md)).
+Neither the contracts nor the answer keys were reviewed by a lawyer.
+
+| Measure | Score |
+|---|---|
+| Planted risks found | 31 of 32 |
+| Compliance points found | 6 of 7 |
+| Missing clauses found | 8 of 10 |
+| Playbook statuses correct (services contract) | 22 of 24 |
+| Risk findings on the 4 mostly fair contracts (noise) | 10 |
+
 ## Quick start
+
+### With Docker
+
+```bash
+cp .env.example .env        # then put your GROQ_API_KEY in .env (or type it in the app)
+docker compose up --build   # then open http://localhost:8501
+```
+
+### Without Docker
 
 Requires Python ≥ 3.11, [uv](https://docs.astral.sh/uv/) and a [Groq](https://console.groq.com) API key.
 
@@ -42,7 +79,7 @@ one in `.env`.
 
 In the UI:
 1. **Upload** a contract.
-2. **Analyze**: click *Review whole contract* and watch each step complete. Ask questions below.
+2. **Analyze**: optionally say which side you are on, click *Review whole contract* and watch each step complete. Ask questions below.
    If some steps fail, *Retry failed steps* reruns only those.
 3. **Reports**: download the report, or click *Create redlined Word file*.
 4. **Playbook**: edit your standard positions. They are saved in your browser and apply to your next review.
@@ -51,17 +88,22 @@ Uploads are limited to 10 MB, 400,000 characters of text and, for scanned PDFs, 
 
 ## How it works
 
+```mermaid
+flowchart LR
+    U[Upload PDF, DOCX, XLSX] --> X[Extract text] --> S[Split into clauses]
+    S --> C[Classify: type, parties, law]
+    C --> R[Risk review]
+    C --> O[Obligations]
+    C --> P[Compliance]
+    C --> M[Missing clauses]
+    C --> B[Playbook check]
+    R & O & P & M & B --> V[Verify every quote]
+    V --> E[Executive summary]
+    E --> Out[Report and redlined Word file]
+    S --> I[(Local vector index)] --> Q[Q&A with citations]
 ```
-upload ─> extract text ─> split into clauses (numbered headings, with fallbacks)
-                                   │
-                              classify  (contract type, parties, governing law)
-           ┌───────────┬───────────┼───────────────┬──────────────────┐
-      risk review  obligations  compliance   missing clauses   playbook check     (in parallel,
-           └───────────┴───────────┼───────────────┴──────────────────┘          every clause)
-                               verify  (drop findings whose quote isn't in the contract)
-                                   │
-                              summarize ─> saved review ─> report / redline / Q&A
-```
+
+The five reviews run in parallel and each reads every clause.
 
 ### Questions use RAG
 
@@ -139,6 +181,16 @@ uv run python -m evals.run              # retrieval only, no Groq key
 uv run python -m evals.run --answers    # also scores Groq's answers
 ```
 
+## Engineering choices
+
+| Choice | Why |
+|---|---|
+| Clauses are split by rules, not by the model | Same input, same clauses; citations stay stable and it costs nothing |
+| The full review reads every clause; only Q&A retrieves | A review must not skip a clause because search ranked it low |
+| Every quote is checked against the contract | Catches invented evidence. It does not prove the conclusion is right |
+| Contract text is fenced and escaped | A contract is untrusted input and may try to instruct the model |
+| Structured output validated with Pydantic | The code never parses free text from the model |
+
 ## Project layout
 
 ```
@@ -181,3 +233,7 @@ hooks block committing secrets and auto-format Python.
 - Scanned PDFs are read with OCR if Tesseract is installed (found on PATH or through
   `TESSERACT_CMD`). English only; check the text of poor scans.
 - Not yet benchmarked on a large set of real contracts. Check results before relying on them.
+
+## License
+
+[MIT](LICENSE)

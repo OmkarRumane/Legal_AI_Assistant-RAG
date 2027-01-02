@@ -4,6 +4,7 @@ import streamlit as st
 from components.analysis_view import (
     create_redline,
     load_saved_review,
+    party_input,
     run_review,
     show_results,
     show_review_status,
@@ -20,6 +21,7 @@ document_id = st.text_input(
 )
 
 saved = load_saved_review(document_id.strip())
+party = party_input(document_id.strip())
 data = None
 # a saved review is shown as it is: running one again costs AI calls, so say so on the button
 if st.button(
@@ -27,7 +29,7 @@ if st.button(
     type="secondary" if saved else "primary",
     disabled=not document_id.strip(),
 ):
-    data = run_review(document_id.strip())
+    data = run_review(document_id.strip(), party=party)
 elif data := saved:
     st.caption("Showing the saved review.")
 

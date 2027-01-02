@@ -1,0 +1,30 @@
+# docker compose up --build, then open http://localhost:8501
+services:
+  api:
+    build: .
+    image: ai-legal-assistant
+    command: uvicorn apps.api.main:app --host 0.0.0.0 --port 8000
+    # the API has no accounts, so its port is not published: only the UI can reach it
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - app-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 5s
+      retries: 20
+
+  ui:
+    image: ai-legal-assistant
+    command: streamlit run apps/ui/app.py --server.address 0.0.0.0 --server.headless true
+    environment:
+      API_URL: http://api:8000/api/v1
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  app-data:

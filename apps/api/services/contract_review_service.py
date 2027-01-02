@@ -108,6 +108,7 @@ class ContractReviewService:
         progress: Optional[Callable[..., None]] = None,
         retry_failed: bool = False,
         playbook: Optional[Playbook] = None,
+        party: Optional[str] = None,
     ) -> ContractAnalysis:
         """Raises DocumentNotFoundError.
 
@@ -117,7 +118,14 @@ class ContractReviewService:
         inputs: dict = {"text": document["text"], "errors": []}
         if playbook:
             inputs["custom_playbook"] = playbook
-        if retry_failed and (previous := _load_previous(document_id)):
+        if party:
+            inputs["party"] = party
+        # a review written for the other side can't be topped up: run everything again
+        if (
+            retry_failed
+            and (previous := _load_previous(document_id))
+            and previous.party == party
+        ):
             inputs["previous"] = previous
             inputs["reuse_playbook"] = previous.playbook_key == key
         total = len(STEP_LABELS)
@@ -141,6 +149,7 @@ class ContractReviewService:
             filename=document.get("metadata", {}).get("filename"),
             generated_at=datetime.now(timezone.utc),
             clause_count=len(state.get("clauses") or []),
+            party=party,
             profile=state.get("profile"),
             executive_summary=state.get("executive_summary"),
             risks=state.get("risks") or [],

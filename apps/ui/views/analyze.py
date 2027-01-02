@@ -2,6 +2,7 @@ import streamlit as st
 from components.analysis_view import (
     ask_question,
     load_saved_review,
+    party_input,
     run_review,
     show_analysis,
     show_answer,
@@ -23,12 +24,13 @@ document_id = st.text_input(
     help="Filled in automatically after you upload a document on the Upload page.",
 )
 
+party = party_input(document_id.strip())
 
 if st.button("Review whole contract", type="primary"):
     if not document_id.strip():
         st.warning("Upload a document first or paste its document ID.")
     else:
-        data = run_review(document_id.strip())
+        data = run_review(document_id.strip(), party=party)
         if data:
             show_analysis(data)
 elif saved := load_saved_review(document_id.strip()):

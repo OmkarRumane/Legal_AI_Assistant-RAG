@@ -1,0 +1,7 @@
+# the image copies only what it names; keep secrets and user data out of the build context too
+.env
+.env.*
+.git
+.venv
+data
+**/__pycache__

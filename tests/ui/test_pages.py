@@ -374,7 +374,7 @@ def test_question_is_answered_with_citations_and_kept_in_history():
         app = AppTest.from_file(str(UI_DIR / "views" / "analyze.py"), default_timeout=30)
         app.session_state["last_document_id"] = DOC_ID
         app.run()
-        app.text_input[1].input("Can we terminate early?")
+        next(t for t in app.text_input if t.label == "Your question").input("Can we terminate early?")
         app.button[1].click().run()  # form's Ask button
 
     assert not app.exception
@@ -570,3 +570,23 @@ def test_reports_page_does_not_offer_to_generate_over_a_saved_review():
     assert "Run the review again" in labels
     assert "Generate report" not in labels
     assert all(method == "GET" for method, _ in api.calls)
+
+
+def test_chosen_side_is_sent_with_the_review():
+    api = FakeAPI()
+    sent = []
+
+    def spy(method, url, **kwargs):
+        if method == "POST":
+            sent.append(kwargs.get("json"))
+        return api(method, url, **kwargs)
+
+    with patch("requests.request", side_effect=spy):
+        app = AppTest.from_file(str(UI_DIR / "views" / "analyze.py"), default_timeout=30)
+        app.session_state["last_document_id"] = DOC_ID
+        app.run()
+        next(t for t in app.text_input if t.label.startswith("Which side")).input("Client").run()
+        next(b for b in app.button if b.label == "Review whole contract").click().run()
+
+    assert not app.exception
+    assert sent == [{"party": "Client"}]

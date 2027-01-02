@@ -44,6 +44,8 @@ def build_markdown_report(data: dict) -> str:
         f"Generated: {md_escape(data.get('generated_at', ''))}",
         "",
     ]
+    if data.get("party"):
+        lines += [f"Reviewed for: {md_escape(data['party'])}", ""]
 
     profile = data.get("profile")
     if profile:

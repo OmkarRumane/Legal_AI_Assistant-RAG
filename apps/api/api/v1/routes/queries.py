@@ -2,7 +2,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from loguru import logger
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from apps.api.api.v1.deps import groq_key
 from apps.api.core.llm import key_bucket, resolve_key
@@ -30,6 +30,11 @@ router = APIRouter(prefix="/analysis", tags=["Analysis"])
 
 class ReviewOptions(BaseModel):
     playbook: Optional[Playbook] = None
+    party: Optional[str] = Field(
+        None,
+        max_length=200,
+        description="The side you are on, e.g. 'Tenant' or your company's name",
+    )
 
 
 def contract_review_service(api_key: Optional[str] = Depends(groq_key)) -> ContractReviewService:
@@ -74,13 +79,16 @@ def start_review_job(
     extras: dict = {"retry_failed": True} if retry_failed else {}
     if custom:
         extras["playbook"] = custom
+    party = " ".join(((options.party if options else None) or "").split())
+    if party:
+        extras["party"] = party
     # a running review is reused only for the same key, playbook and mode
     bucket = key_bucket(resolve_key(api_key))
     return jobs.submit(
         "review",
         document_id,
         lambda progress: service.review_document(document_id, progress, **extras),
-        key=f"{bucket}:{playbook_key(custom or load_default_playbook())}:{retry_failed}",
+        key=f"{bucket}:{playbook_key(custom or load_default_playbook())}:{retry_failed}:{party}",
         bucket=bucket,
     )
 

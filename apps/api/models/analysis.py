@@ -129,6 +129,9 @@ class ContractAnalysis(BaseModel):
     generated_at: datetime
     clause_numbering: int = Field(2, description="2: ids follow the contract's numbers")
     clause_count: int
+    party: Optional[str] = Field(
+        None, description="The side the review was written for, if the user said"
+    )
     profile: Optional[ContractProfile] = None
     executive_summary: Optional[ExecutiveSummary] = None
     risks: list[RiskFinding]

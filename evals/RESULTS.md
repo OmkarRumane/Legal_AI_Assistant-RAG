@@ -32,3 +32,21 @@ for the customer. The review is not told which party the user is.
 
 The sample services agreement hit the rate limit: risks, obligations, compliance, summary and
 part of the playbook did not run.
+
+## Choosing your side, 2027-01-02
+
+Risk findings on the mostly fair contracts, same code, one run each, without and with a side.
+
+| Contract | Side | No side | With side |
+|---|---|---|---|
+| nda_balanced | Copperleaf Labs | 3 (3 Medium) | 3 (2 Medium, 1 Low) |
+| employment_balanced | Employee | 0 | 0 |
+| lease_balanced | Licensee | 1 (1 Medium) | 2 (2 Low) |
+| services_balanced | Client | not run | not run |
+| Total | | 4 | 5 |
+
+The count did not fall. Severity did: Medium findings went from 4 to 2. Three contracts and one
+run each are too few to call that an effect.
+
+Not measured: `services_balanced`, which drew the most false alarms before, and whether planted
+risks are still found on the one-sided contracts. Both stopped at Groq's rate limit.

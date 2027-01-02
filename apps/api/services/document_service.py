@@ -45,12 +45,21 @@ class DocumentService:
     def _extract(file, extension, file_path, document_id):
         page_count = None
 
-        if extension == "pdf":
-            text, page_count = load_pdf_text(file_path)
-        elif extension == "docx":
-            text = load_docx_text(file_path)
-        else:  # xlsx
-            text = load_excel_text(file_path)
+        try:
+            if extension == "pdf":
+                text, page_count = load_pdf_text(file_path)
+            elif extension == "docx":
+                text = load_docx_text(file_path)
+            else:  # xlsx
+                text = load_excel_text(file_path)
+        except ValueError:
+            raise
+        except Exception as exc:  # each parser has its own errors for a broken file
+            logger.warning(f"unreadable {extension} upload: {type(exc).__name__}: {exc}")
+            raise ValueError(
+                f"This file could not be read. It may be damaged, password-protected, "
+                f"or not really a {extension.upper()} file."
+            ) from exc
 
         if not text.strip():
             raise ValueError(

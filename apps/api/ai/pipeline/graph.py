@@ -20,6 +20,7 @@ works (and tests stay small) without them.
 """
 
 import operator
+import re
 from typing import Annotated, Any, Optional, Protocol, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -77,6 +78,25 @@ def _rejected_before(previous: ContractAnalysis, category: str) -> list[Rejected
     return [r for r in previous.rejected if r.category == category]
 
 
+_FAILED_RANGE = re.compile(r"clauses (\S+) could not be analysed")
+
+
+def _keep_earlier(new: list, earlier: list, errors: list[str], clauses: list[Clause]) -> list:
+    """New findings, plus the earlier ones for clauses that could not be analysed this time."""
+    order = [c.clause_id for c in clauses]
+    failed: set[str] = set()
+    for error in errors:
+        match = _FAILED_RANGE.search(error)
+        ids = match.group(1) if match else ""
+        # "first-last"; ids can contain "-" themselves (C9-p2), so match them whole
+        for i, first in enumerate(order):
+            if ids.startswith(f"{first}-") and ids[len(first) + 1 :] in order:
+                failed.update(order[i : order.index(ids[len(first) + 1 :]) + 1])
+    if not failed:  # can't tell what failed: lose nothing
+        return [*new, *(f for f in earlier if f not in new)]
+    return [*new, *(f for f in earlier if f.clause_id in failed and f not in new)]
+
+
 def build_pipeline(
     reviewers: dict[str, Reviewer],
     classifier: Any = None,
@@ -119,8 +139,9 @@ def build_pipeline(
             findings, errors = reviewers[category].review(
                 clauses, profile=profile_to_text(state.get("profile"))
             )
-            if previous and errors and not findings:
-                findings = getattr(previous, REVIEW_KEYS[category])
+            if previous and errors:
+                earlier = getattr(previous, REVIEW_KEYS[category])
+                findings = _keep_earlier(findings, earlier, errors, clauses)
             return {REVIEW_KEYS[category]: findings, "errors": errors}
 
         return node

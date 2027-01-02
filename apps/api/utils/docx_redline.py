@@ -18,10 +18,10 @@ Safety rules, because this edits legal documents:
 
 import copy
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from itertools import count
-from typing import Iterator, Optional
+from typing import Optional
 
 from docx import Document
 from docx.document import Document as DocumentType
@@ -30,6 +30,7 @@ from docx.oxml.ns import qn
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 
+from apps.api.utils.docx_text import numbered_paragraphs, with_label
 from apps.api.utils.text_utils import find_span
 
 AUTHOR = "AI Legal Assistant"
@@ -110,15 +111,6 @@ def _run(text: str, rpr, deleted: bool = False) -> OxmlElement:
     return r
 
 
-def iter_paragraphs(doc: DocumentType) -> Iterator[Paragraph]:
-    """Body paragraphs, then paragraphs inside table cells (one level of nesting)."""
-    yield from doc.paragraphs
-    for table in doc.tables:
-        for row in table.rows:
-            for cell in row.cells:
-                yield from cell.paragraphs
-
-
 def _simple_runs(paragraph: Paragraph) -> Optional[list[tuple[object, str]]]:
     """[(rPr, text)] for a paragraph made only of plain text runs; None if it has anything
     else that a rebuild could destroy."""
@@ -154,7 +146,7 @@ def build_document_from_sections(sections: list[tuple[str, str]]) -> DocumentTyp
 
 
 def locate_clauses(
-    paragraphs: list[Paragraph], clauses: list[tuple[str, str]]
+    paragraphs: list[str], clauses: list[tuple[str, str]]
 ) -> dict[str, tuple[int, int]]:
     """Map clause_id -> (first paragraph index, end index) by finding each clause's first line,
     in document order. Clauses whose start can't be found are left out."""
@@ -166,7 +158,7 @@ def locate_clauses(
         if not probe:
             continue
         for index in range(cursor, len(paragraphs)):
-            if find_span(paragraphs[index].text, probe):
+            if find_span(paragraphs[index], probe):
                 starts.append((clause_id, index))
                 cursor = index + 1
                 break
@@ -247,6 +239,19 @@ def _rewrite_paragraph(
     return changes
 
 
+def _without_list_number(edit: TextEdit, labels: list[str]) -> TextEdit:
+    """A quote may start with a number Word draws itself: it is not in the paragraph's text."""
+    for label in labels:
+        prefix = f"{label} "
+        if label and edit.original.startswith(prefix):
+            return replace(
+                edit,
+                original=edit.original[len(prefix) :],
+                replacement=edit.replacement.removeprefix(prefix),
+            )
+    return edit
+
+
 def apply_edits(
     doc: DocumentType,
     edits: list[TextEdit],
@@ -257,13 +262,16 @@ def apply_edits(
     whole document if the clause can't be located). Everything else is reported unplaced."""
     result = RedlineResult()
     revisions = _revisions(doc, author)
-    paragraphs = list(iter_paragraphs(doc))
-    ranges = locate_clauses(paragraphs, clauses or [])
+    numbered = numbered_paragraphs(doc)
+    paragraphs = [p for p, _ in numbered]
+    # clause text carries Word's list numbers, so match clause starts against the same
+    ranges = locate_clauses([with_label(label, p.text) for p, label in numbered], clauses or [])
     simple = {i: _simple_runs(p) for i, p in enumerate(paragraphs)}
     planned: dict[int, list[tuple[int, int, TextEdit]]] = {}
 
     for edit in edits:
         start, end = ranges.get(edit.clause_id, (0, len(paragraphs)))
+        edit = _without_list_number(edit, [label for _, label in numbered[start:end]])
         matches = [
             (index, span)
             for index in range(start, end)

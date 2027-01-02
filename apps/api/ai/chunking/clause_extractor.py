@@ -5,7 +5,8 @@ number continues the clause numbering so far:
   - "7. Termination", "7) Termination", "12.3 Payment terms", or a bare "7." line
   - "Section 4 Fees", "Clause 12.1: Notices", "ARTICLE IV - Payment", "Article 2"
 "Continues" means next number at the same level (6 → 7, 6.2 → 6.3), one level deeper
-(6 → 6.1) or back up a level (6.3 → 7). That keeps numbered lists inside a clause
+(6 → 6.1) or back up a level (6.3 → 7). A skipped number (a deleted clause: 2 → 4) is accepted
+only if the expected one never appears later. That keeps numbered lists inside a clause
 ("1. Return ... 2. Destroy ...") and wrapped PDF lines ("3.5 Lakhs shall be paid") from
 being mistaken for headings. Text with no usable numbering falls back to paragraph groups.
 Very long clauses are split into parts so each fits in a prompt.
@@ -21,6 +22,8 @@ from apps.api.models.analysis import Clause
 MAX_CLAUSE_CHARS = 4000
 FALLBACK_GROUP_CHARS = 1500
 MIN_HEADINGS = 2
+MAX_HEADING_CHARS = 200
+MAX_SKIPPED_NUMBERS = 2
 
 _NUMERIC = re.compile(r"^([0-9]{1,3}(?:\.[0-9]{1,3}){0,3})([.)])?(?:\s+(.*))?$")
 _WORD = re.compile(
@@ -64,11 +67,13 @@ def _is_value_or_reference(title: str) -> bool:
 def _candidate(line: str) -> tuple[tuple[int, ...], str] | None:
     """Return (number, title) if the line is shaped like a heading."""
     stripped = line.strip()
-    if not stripped or len(stripped) > 200:
+    if not stripped:
         return None
+    # a long line is a heading only if it is a whole numbered clause ("4. The Vendor shall...")
+    long_line = len(stripped) > MAX_HEADING_CHARS
 
     m = _WORD.match(stripped)
-    if m:
+    if m and not long_line:
         rest = m.group(3).strip()
         title = rest.lstrip(".:-–—) ").strip()
         separated = rest[:1] in {":", "-", "–", "—", ")"}
@@ -79,7 +84,7 @@ def _candidate(line: str) -> tuple[tuple[int, ...], str] | None:
     m = _NUMERIC.match(stripped)
     if m:
         number, punct, title = m.group(1), m.group(2), (m.group(3) or "").strip()
-        if not punct and "." not in number:
+        if not punct and ("." not in number or long_line):
             return None  # "2026 Annual fee", "30 days"
         if title:
             if not (title[:1].isupper() or title[:1] in "\"'“("):
@@ -98,6 +103,18 @@ def _continues(prev: tuple[int, ...] | None, cur: tuple[int, ...]) -> bool:
     for depth in range(len(prev), 0, -1):  # same level or back up: 6.2 → 6.3, 6.3 → 7
         if cur == prev[: depth - 1] + (prev[depth - 1] + 1,):
             return True
+    return False
+
+
+def _skips(prev: tuple[int, ...] | None, cur: tuple[int, ...], later: set) -> bool:
+    """True if cur jumps over a number or two that appears nowhere later (a deleted clause)."""
+    if prev is None:
+        return False
+    for depth in range(len(prev), 0, -1):
+        head, last = prev[: depth - 1], prev[depth - 1]
+        if len(cur) == depth and cur[:-1] == head:
+            if 1 < cur[-1] - last <= MAX_SKIPPED_NUMBERS + 1:
+                return not any(head + (n,) in later for n in range(last + 1, cur[-1]))
     return False
 
 
@@ -144,12 +161,22 @@ def extract_clauses(text: str) -> list[Clause]:
     preamble: list[str] = []
     prev_number: tuple[int, ...] | None = None
 
-    for line in lines:
-        found = _candidate(line)
-        if found and _continues(prev_number, found[0]):
+    candidates = [_candidate(line) for line in lines]
+    for position, (line, found) in enumerate(zip(lines, candidates)):
+        if found and (
+            _continues(prev_number, found[0])
+            or _skips(
+                prev_number,
+                found[0],
+                {c[0] for c in candidates[position + 1 :] if c},
+            )
+        ):
             prev_number = found[0]
             number = ".".join(str(n) for n in found[0])
-            sections.append([line.strip(), [line.strip()], not found[1], number])
+            heading = line.strip()
+            if len(heading) > MAX_HEADING_CHARS:
+                heading = f"Clause {number}"  # body text in a heading would mislead matching
+            sections.append([heading, [line.strip()], not found[1], number])
             continue
         target = sections[-1][1] if sections else preamble
         target.append(line)
